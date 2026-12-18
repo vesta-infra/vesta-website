@@ -1,0 +1,148 @@
+---
+import { Image } from 'astro:assets';
+import dashboard from '../assets/screens/dashboard.png';
+import apps from '../assets/screens/apps.png';
+import appOverview from '../assets/screens/app-overview.png';
+import deployReview from '../assets/screens/deploy-review.png';
+
+const screens = [
+  {
+    id: 'dashboard',
+    label: 'Dashboard',
+    title: 'See what needs you first',
+    caption: 'Reported problems, pod readiness, app states and recent activity on one screen. Apps in trouble sort to the top, one click from their logs.',
+    image: dashboard,
+    alt: 'Vesta dashboard showing one reported problem, 44 of 45 pods ready, 21 of 28 apps running, an app-state bar, an applications table led by a crash-looping app, and a recent activity feed.',
+  },
+  {
+    id: 'apps',
+    label: 'Apps',
+    title: 'Every app, every environment',
+    caption: 'Search, filter by project, environment and status, and sort by restarts or last deploy. Filters live in the URL, so a link shares the exact view.',
+    image: apps,
+    alt: 'Vesta apps list with search, project, environment and status filters, and a table of apps showing project, environments, status, ready pods, restarts and last deployed time.',
+  },
+  {
+    id: 'app',
+    label: 'App detail',
+    title: 'One app at a glance',
+    caption: 'Current image, last deploy, readiness and service URL up top. Service discovery, runtime and configuration below, with every DNS name one click to copy.',
+    image: appOverview,
+    alt: 'Vesta app overview for checkout-api: running, image v2.14.1 deployed 24 minutes ago, 3 of 3 pods ready, with service discovery addresses and runtime settings.',
+  },
+  {
+    id: 'deploy',
+    label: 'Deploy',
+    title: 'Review before you ship',
+    caption: 'The deploy drawer shows the current and new image side by side. Protected environments ask you to type the app name before the button unlocks.',
+    image: deployReview,
+    alt: 'Vesta deploy drawer reviewing a production deploy of checkout-api from v2.14.1 to v2.15.0, with the app name typed to confirm the protected environment.',
+  },
+];
+---
+
+<section class="section border-b border-border-subtle" id="product" aria-labelledby="product-title">
+  <div class="container-site">
+    <div class="section-head reveal">
+      <span class="eyebrow">The dashboard</span>
+      <h2 class="section-title mb-4" id="product-title">Your whole fleet, without kubectl.</h2>
+      <p class="lede">
+        A web UI built for engineers who run many apps across projects and environments.
+        Fast to scan, quiet until something needs you.
+      </p>
+    </div>
+
+    <div class="reveal" data-screens>
+      <div class="flex gap-1 overflow-x-auto mb-4 -mx-1 px-1" role="tablist" aria-label="Dashboard screens">
+        {screens.map((s, i) => (
+          <button
+            type="button"
+            role="tab"
+            id={`screen-tab-${s.id}`}
+            aria-controls={`screen-panel-${s.id}`}
+            aria-selected={i === 0 ? 'true' : 'false'}
+            tabindex={i === 0 ? 0 : -1}
+            class="screen-tab h-9 px-3 shrink-0 rounded-control text-sm transition-colors text-text-secondary hover:text-text-primary hover:bg-surface-4 aria-selected:bg-surface-3 aria-selected:text-text-primary aria-selected:shadow-[inset_0_-2px_0_#FF9500]"
+          >
+            {s.label}
+          </button>
+        ))}
+      </div>
+
+      {screens.map((s, i) => (
+        <div
+          role="tabpanel"
+          id={`screen-panel-${s.id}`}
+          aria-labelledby={`screen-tab-${s.id}`}
+          hidden={i !== 0}
+          class="screen-panel"
+        >
+          <figure class="card overflow-hidden">
+            <div class="flex items-center gap-3 h-10 px-4 border-b border-border bg-surface-1" aria-hidden="true">
+              <div class="flex gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-surface-5"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-surface-5"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-surface-5"></span>
+              </div>
+              <span class="font-mono text-xs text-text-tertiary truncate">vesta.example.com</span>
+            </div>
+            <Image
+              src={s.image}
+              alt={s.alt}
+              widths={[720, 1440, 2160, 2880]}
+              sizes="(min-width: 1152px) 1088px, 100vw"
+              format="webp"
+              quality={82}
+              loading={i === 0 ? 'eager' : 'lazy'}
+              class="block w-full h-auto"
+            />
+            <figcaption class="grid md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-1 md:gap-8 px-5 py-4 border-t border-border">
+              <span class="text-[15px] font-semibold text-text-primary">{s.title}</span>
+              <span class="text-sm leading-6 text-text-secondary">{s.caption}</span>
+            </figcaption>
+          </figure>
+        </div>
+      ))}
+      <p class="mt-3 text-meta text-text-tertiary">Screens show sample data.</p>
+    </div>
+  </div>
+</section>
+
+<script>
+  function initScreens() {
+    document.querySelectorAll<HTMLElement>('[data-screens]').forEach((root) => {
+      if (root.dataset.bound) return;
+      root.dataset.bound = 'true';
+      const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role=tab]')];
+
+      function select(tab: HTMLButtonElement, focus = false) {
+        tabs.forEach((t) => {
+          const on = t === tab;
+          t.setAttribute('aria-selected', String(on));
+          t.tabIndex = on ? 0 : -1;
+          const panel = root.querySelector<HTMLElement>('#' + t.getAttribute('aria-controls'));
+          if (panel) panel.hidden = !on;
+        });
+        if (focus) tab.focus();
+      }
+
+      tabs.forEach((tab, i) => {
+        tab.addEventListener('click', () => select(tab));
+        tab.addEventListener('keydown', (e) => {
+          const last = tabs.length - 1;
+          const next =
+            e.key === 'ArrowRight' ? (i === last ? 0 : i + 1) :
+            e.key === 'ArrowLeft' ? (i === 0 ? last : i - 1) :
+            e.key === 'Home' ? 0 :
+            e.key === 'End' ? last : -1;
+          if (next < 0) return;
+          e.preventDefault();
+          select(tabs[next], true);
+        });
+      });
+    });
+  }
+
+  initScreens();
+  document.addEventListener('astro:page-load', initScreens);
+</script>
