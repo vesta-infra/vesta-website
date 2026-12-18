@@ -61,6 +61,10 @@ const features = [
     span: 'col-span-1',
   },
 ];
+
+const mcpCommand = `claude mcp add vesta -- vesta mcp \\
+  --api-url https://vesta.example.com \\
+  --token $VESTA_TOKEN`;
 ---
 
 <section class="section border-b border-border-subtle" id="features">
@@ -84,6 +88,34 @@ const features = [
           <p class="text-sm leading-6 text-text-secondary">{feature.description}</p>
         </div>
       ))}
+
+      <div class="card col-span-1 md:col-span-3 reveal grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] overflow-hidden" id="mcp">
+        <div class="p-5 lg:p-6">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="icon-tile" aria-hidden="true">
+              <svg class="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z" /></svg>
+            </div>
+            <span class="badge">New in v0.11</span>
+          </div>
+          <h3 class="text-base font-semibold text-text-primary mb-1.5">AI Assistants via MCP</h3>
+          <p class="text-sm leading-6 text-text-secondary mb-4">
+            <code class="font-mono text-[13px] text-text-primary">vesta mcp</code> lets Claude Code and other MCP clients
+            list apps, read logs and metrics, and diagnose what's broken. Read-only by default. Deploy, rollback,
+            restart and scale only with <code class="font-mono text-[13px] text-text-primary">--allow-writes</code>,
+            and secret values are never exposed.
+          </p>
+          <a href="/docs/mcp" class="text-sm text-text-primary underline underline-offset-4 decoration-border-strong hover:decoration-accent">Set up the MCP server</a>
+        </div>
+        <div class="p-4 lg:p-5 pt-0 lg:pt-5 min-w-0 lg:border-l border-border lg:bg-surface-1 flex items-center">
+          <div class="term w-full">
+            <div class="term-bar">
+              <span class="term-label">terminal</span>
+              <button type="button" class="copy-btn term-action" data-code={mcpCommand} aria-label="Copy MCP register command">copy</button>
+            </div>
+            <pre class="p-4 overflow-x-auto"><code class="font-mono text-tech text-text-primary"><span class="text-text-tertiary select-none">$ </span>{mcpCommand}</code></pre>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </section>

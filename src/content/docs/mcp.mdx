@@ -1,0 +1,99 @@
+---
+title: "MCP Server"
+description: "Let AI assistants inspect and operate Vesta through the Model Context Protocol, read-only by default."
+order: 8
+section: "Reference"
+---
+
+# MCP Server
+
+`vesta mcp` runs a [Model Context Protocol](https://modelcontextprotocol.io) server, so an AI
+assistant such as Claude Code can look at your platform the way you would: list apps, read their
+configuration and deployment history, work out why one is unhealthy, and read its logs and metrics.
+
+It is **read-only by default**. Deploy, rollback, restart and scale are only offered when you start
+it with `--allow-writes`. Nothing it exposes deletes anything or reveals a secret value.
+
+The server ships with the CLI from **v0.11.0**. Run `vesta version` to check, and
+`vesta self-update` to upgrade.
+
+## 1. Create a token for the agent
+
+The server acts with the token you give it, so give it the narrowest one that does the job. In the
+web UI open **Settings → General → API Keys** and create a key:
+
+| Use | Scopes |
+|-----|--------|
+| Look, don't touch | `read` only |
+| Also deploy, roll back, restart and scale | `read` and `deploy` |
+
+New keys start with `read` and `deploy` ticked. Untick `deploy` for a read-only agent.
+
+The API enforces a key's scopes on every request. A `read` key cannot deploy even if the server is
+started with `--allow-writes`, so a misconfigured client still can't change anything.
+
+## 2. Register the server
+
+The server talks over stdio: your assistant starts `vesta mcp` itself and exchanges messages on its
+standard input and output. Pass the usual [global flags](/docs/cli#global-flags) to point it at your
+API.
+
+**Claude Code**
+
+```bash
+claude mcp add vesta -- vesta mcp --api-url https://vesta.example.com --token $VESTA_TOKEN
+```
+
+**Clients configured with JSON.** Many MCP clients read a `mcpServers` block:
+
+```json
+{
+  "mcpServers": {
+    "vesta": {
+      "command": "vesta",
+      "args": ["mcp", "--api-url", "https://vesta.example.com", "--token", "<token>"]
+    }
+  }
+}
+```
+
+To allow changes, add `--allow-writes` after `mcp`.
+
+## Tools
+
+### Always available
+
+| Tool | What it returns |
+|------|-----------------|
+| `list_projects` | The projects the token can access |
+| `list_apps` | Apps, optionally only those in one project |
+| `get_app` | An app's configuration and status: image, environments, replicas, resources, ingress, health checks |
+| `list_deployments` | Deployment history, with the version numbers `rollback` takes |
+| `diagnose_app` | Why an app is unhealthy: pod states per environment, recent Kubernetes events and a plain-language hint for each known failure reason |
+| `get_logs` | Recent log lines from an app's pods in one environment. `previous: true` reads a crashed container's last output |
+| `get_metrics` | An app's pods in one environment, with status, restarts and resource usage |
+
+`get_logs` returns 200 lines per pod by default, and at most 1,000. The API itself allows more, but
+more than that rarely fits usefully in a model's context.
+
+### With `--allow-writes`
+
+| Tool | What it does |
+|------|--------------|
+| `deploy` | Deploys an image tag to one environment. The repository comes from the app's configuration |
+| `rollback` | Returns one environment to an earlier version from `list_deployments` |
+| `restart` | Restarts an app's pods in one environment without redeploying |
+| `scale` | Sets the app's replica count, at least 1. This applies to the app as a whole, not to one environment |
+
+Without the flag, these tools are not registered at all, so the assistant never sees them.
+
+Every write goes through the same API as the web UI and CLI. It is checked against the token's
+scopes and the role of the user who owns it, and recorded in the audit log. `deploy` and `rollback`
+take an optional `reason`, which is stored in the deployment history.
+
+## Things to try
+
+- "Which apps in the payments project are unhealthy, and why?"
+- "Show me the last crash of api-orders in staging."
+- "What changed in the last three deployments of web-search?"
+- With `--allow-writes`: "Roll checkout in production back to the previous version."
