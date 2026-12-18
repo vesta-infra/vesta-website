@@ -18,23 +18,24 @@ const lines = [
 ];
 ---
 
-<div class="relative rounded-xl overflow-hidden border border-border bg-surface-1/90 shadow-card backdrop-blur-sm">
+<div class="term">
   <!-- Terminal chrome -->
-  <div class="flex items-center justify-between px-4 py-3 border-b border-border/50 bg-surface-2/50">
-    <div class="flex items-center gap-2">
-      <div class="flex gap-1.5">
-        <div class="w-2.5 h-2.5 rounded-full bg-[#ff5f57]"></div>
-        <div class="w-2.5 h-2.5 rounded-full bg-[#febc2e]"></div>
-        <div class="w-2.5 h-2.5 rounded-full bg-[#28c840]"></div>
+  <div class="term-bar">
+    <div class="flex items-center gap-3">
+      <div class="flex gap-1.5" aria-hidden="true">
+        <span class="w-2.5 h-2.5 rounded-full bg-surface-5"></span>
+        <span class="w-2.5 h-2.5 rounded-full bg-surface-5"></span>
+        <span class="w-2.5 h-2.5 rounded-full bg-surface-5"></span>
       </div>
-      <span class="text-[11px] font-mono text-text-tertiary ml-2">terminal — zsh</span>
+      <span class="term-label">terminal — zsh</span>
     </div>
     <button
-      class="replay-btn text-[11px] font-mono text-text-tertiary hover:text-accent transition-colors flex items-center gap-1 cursor-pointer"
-      title="Replay terminal animation"
+      type="button"
+      class="replay-btn term-action"
+      aria-label="Replay terminal animation"
       id="terminal-replay-btn"
     >
-      <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+      <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
         <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
       </svg>
       replay
@@ -42,27 +43,26 @@ const lines = [
   </div>
 
   <!-- Terminal body -->
-  <div class="p-5 font-mono text-[13px] leading-relaxed min-h-[280px]" id="terminal-body">
+  <div class="p-5 font-mono text-tech min-h-[300px] overflow-x-auto" id="terminal-body">
     {lines.map((line) => (
       <div
-        class="terminal-line opacity-0"
+        class="terminal-line opacity-0 whitespace-pre"
         data-delay={line.delay}
-        style={`transition-delay: ${line.delay}ms`}
       >
         {line.prompt && (
-          <span class="text-accent">{line.prompt}</span>
+          <span class="text-text-tertiary select-none">{line.prompt}</span>
         )}
         <span class:list={[
-          line.color === 'green' && 'text-green-400',
-          line.color === 'accent' && 'text-accent-glow underline underline-offset-4 decoration-accent/30',
+          line.color === 'green' && 'text-status-success',
+          line.color === 'accent' && 'text-text-primary underline underline-offset-4 decoration-border-strong',
           line.color === 'secondary' && 'text-text-secondary',
           !line.color && 'text-text-primary',
-        ]}>{line.text}</span>
+        ]}>{line.text || '\u00a0'}</span>
       </div>
     ))}
     <div class="terminal-line opacity-0" data-delay="4800">
-      <span class="text-accent">$ </span>
-      <span class="inline-block w-2 h-4 bg-accent/70 animate-blink align-text-bottom"></span>
+      <span class="text-text-tertiary select-none">$ </span>
+      <span class="inline-block w-2 h-4 bg-accent animate-blink align-text-bottom" aria-hidden="true"></span>
     </div>
   </div>
 </div>

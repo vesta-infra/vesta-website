@@ -42,20 +42,20 @@ const currentPath = Astro.url.pathname.replace(/\/$/, '');
 ---
 
 <BaseLayout title={title} description={description}>
-  <div class="pt-16">
-    <div class="max-w-6xl mx-auto px-6 py-12 lg:py-16">
+  <div class="pt-14">
+    <div class="container-site py-10 lg:py-14">
       <!-- Mobile docs nav -->
-      <details class="lg:hidden card mb-8 overflow-hidden">
-        <summary class="flex items-center justify-between px-5 py-4 cursor-pointer select-none list-none text-sm text-text-primary font-medium">
+      <details class="lg:hidden card mb-8 overflow-hidden group">
+        <summary class="flex items-center justify-between px-4 h-12 cursor-pointer select-none list-none text-sm text-text-primary font-medium">
           Documentation
           <svg class="w-4 h-4 text-text-tertiary transition-transform group-open:rotate-180 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
           </svg>
         </summary>
-        <nav class="px-5 pb-5 pt-1 border-t border-border/30 space-y-5">
+        <nav class="px-3 pb-4 pt-3 border-t border-border space-y-5" aria-label="Documentation">
           {docsNav.map(group => (
             <div>
-              <h4 class="text-[11px] font-mono font-semibold text-text-secondary uppercase tracking-[0.1em] mb-2">
+              <h4 class="text-meta font-medium text-text-tertiary px-3 mb-1.5">
                 {group.section}
               </h4>
               <ul class="space-y-0.5">
@@ -66,11 +66,12 @@ const currentPath = Astro.url.pathname.replace(/\/$/, '');
                     <li>
                       <a
                         href={href}
+                        aria-current={isActive ? 'page' : undefined}
                         class:list={[
-                          'block px-3 py-2 text-sm rounded-lg transition-colors',
+                          'flex items-center h-11 px-3 text-sm rounded-control transition-colors',
                           isActive
-                            ? 'text-accent bg-accent/8'
-                            : 'text-text-secondary hover:text-text-primary hover:bg-surface-3/50',
+                            ? 'text-text-primary bg-surface-3 shadow-[inset_3px_0_0_#FF9500]'
+                            : 'text-text-secondary hover:text-text-primary hover:bg-surface-4',
                         ]}
                       >
                         {item.label}
@@ -84,13 +85,13 @@ const currentPath = Astro.url.pathname.replace(/\/$/, '');
         </nav>
       </details>
 
-      <div class="flex gap-10 lg:gap-16">
+      <div class="flex gap-10 lg:gap-12">
         <!-- Sidebar -->
-        <aside class="hidden lg:block w-56 shrink-0">
-          <nav class="sticky top-28 space-y-8">
+        <aside class="hidden lg:block w-56 shrink-0 border-r border-border-subtle pr-6">
+          <nav class="sticky top-24 space-y-7 max-h-[calc(100vh-7rem)] overflow-y-auto pb-6" aria-label="Documentation">
             {docsNav.map(group => (
               <div>
-                <h4 class="text-[11px] font-mono font-semibold text-text-secondary uppercase tracking-[0.1em] mb-3">
+                <h4 class="text-meta font-medium text-text-tertiary px-3 mb-1.5">
                   {group.section}
                 </h4>
                 <ul class="space-y-0.5">
@@ -101,11 +102,12 @@ const currentPath = Astro.url.pathname.replace(/\/$/, '');
                       <li>
                         <a
                           href={href}
+                          aria-current={isActive ? 'page' : undefined}
                           class:list={[
-                            'block px-3 py-2 text-sm rounded-lg transition-all duration-200',
+                            'flex items-center h-9 px-3 text-sm rounded-control transition-colors',
                             isActive
-                              ? 'text-accent bg-accent/8 border-l-2 border-accent'
-                              : 'text-text-secondary hover:text-text-primary hover:bg-surface-3/50',
+                              ? 'text-text-primary font-medium bg-surface-3 shadow-[inset_3px_0_0_#FF9500]'
+                              : 'text-text-secondary hover:text-text-primary hover:bg-surface-4',
                           ]}
                         >
                           {item.label}
@@ -120,7 +122,7 @@ const currentPath = Astro.url.pathname.replace(/\/$/, '');
         </aside>
 
         <!-- Content -->
-        <article class="flex-1 min-w-0 prose max-w-none">
+        <article class="flex-1 min-w-0 prose max-w-3xl">
           <slot />
         </article>
       </div>

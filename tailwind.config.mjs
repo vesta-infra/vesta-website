@@ -1,92 +1,73 @@
 /** @type {import('tailwindcss').Config} */
+// True Black design tokens, shared with the Vesta web UI (Vesta-UI-PRD §2.1).
+// Neutral surfaces only (equal RGB channels); amber marks the primary action and selection.
 export default {
   content: ['./src/**/*.{astro,html,js,jsx,md,mdx,svelte,ts,tsx,vue}'],
   theme: {
     extend: {
       colors: {
         surface: {
-          0: '#07090f',
-          1: '#0c1019',
-          2: '#121825',
-          3: '#1a2235',
-          4: '#222d42',
+          0: '#000000', // canvas
+          1: '#080808', // header, footer, code
+          2: '#0D0D0D', // panel
+          3: '#141414', // raised: menus, table headers, selected nav
+          4: '#1A1A1A', // hover
+          5: '#242424',
         },
         border: {
-          DEFAULT: '#1e293b',
-          subtle: '#151d2e',
-          hover: '#2d3f5e',
+          DEFAULT: '#242424',
+          subtle: '#1A1A1A',
+          hover: '#2E2E2E',
+          strong: '#666666', // control edge
         },
         accent: {
-          DEFAULT: '#f59e0b',
-          dim: '#b45309',
-          glow: '#fbbf24',
-          muted: 'rgba(245, 158, 11, 0.08)',
+          DEFAULT: '#FF9500',
+          hover: '#FFAA33',
         },
+        'on-accent': '#000000',
         text: {
-          primary: '#e8ecf4',
-          secondary: '#7c8ba1',
-          tertiary: '#64748b',
-          inverse: '#07090f',
+          primary: '#FAFAFA',
+          secondary: '#A3A3A3',
+          tertiary: '#858585', // muted: canvas or panel only
+          quaternary: '#5C5C5C', // decorative, never body text
+          inverse: '#000000',
+        },
+        status: {
+          success: '#34D399',
+          warning: '#FBBF24',
+          danger: '#F87171',
+          info: '#60A5FA',
         },
       },
       fontFamily: {
-        display: ['"Instrument Serif"', 'Georgia', 'serif'],
-        body: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
-        mono: ['"JetBrains Mono"', '"Fira Code"', 'monospace'],
+        sans: ['"Geist Variable"', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
+        mono: ['"Geist Mono Variable"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+      },
+      fontSize: {
+        meta: ['13px', '18px'],
+        tech: ['13px', '20px'],
+      },
+      borderRadius: {
+        panel: '12px',
+        control: '8px',
+        badge: '6px',
+      },
+      transitionDuration: {
+        DEFAULT: '140ms',
       },
       animation: {
-        'fade-in': 'fadeIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) both',
-        'slide-up': 'slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) both',
-        'slide-up-delayed': 'slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both',
-        'glow-pulse': 'glowPulse 3s ease-in-out infinite',
-        'border-glow': 'borderGlow 4s ease-in-out infinite',
-        'float': 'float 8s ease-in-out infinite',
-        'shimmer': 'shimmer 2.5s linear infinite',
-        'typewriter': 'typewriter 0.05s steps(1) both',
-        'blink': 'blink 1s steps(2) infinite',
+        'fade-in': 'fadeIn 160ms ease-out both',
+        blink: 'blink 1s steps(2) infinite',
       },
       keyframes: {
         fadeIn: {
           '0%': { opacity: '0' },
           '100%': { opacity: '1' },
         },
-        slideUp: {
-          '0%': { opacity: '0', transform: 'translateY(20px)' },
-          '100%': { opacity: '1', transform: 'translateY(0)' },
-        },
-        glowPulse: {
-          '0%, 100%': { opacity: '0.4' },
-          '50%': { opacity: '1' },
-        },
-        borderGlow: {
-          '0%, 100%': { borderColor: 'rgba(245, 158, 11, 0.15)' },
-          '50%': { borderColor: 'rgba(245, 158, 11, 0.35)' },
-        },
-        float: {
-          '0%, 100%': { transform: 'translateY(0) rotate(0deg)' },
-          '33%': { transform: 'translateY(-10px) rotate(1deg)' },
-          '66%': { transform: 'translateY(5px) rotate(-1deg)' },
-        },
-        shimmer: {
-          '0%': { backgroundPosition: '-200% 0' },
-          '100%': { backgroundPosition: '200% 0' },
-        },
         blink: {
           '0%, 100%': { opacity: '1' },
           '50%': { opacity: '0' },
         },
-      },
-      boxShadow: {
-        glow: '0 0 30px rgba(245, 158, 11, 0.12), 0 0 60px rgba(245, 158, 11, 0.05)',
-        'glow-sm': '0 0 15px rgba(245, 158, 11, 0.08)',
-        'glow-lg': '0 0 50px rgba(245, 158, 11, 0.15), 0 0 100px rgba(245, 158, 11, 0.05)',
-        'glow-xl': '0 0 80px rgba(245, 158, 11, 0.2), 0 0 160px rgba(245, 158, 11, 0.08)',
-        card: '0 1px 3px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.02)',
-        'card-hover': '0 4px 20px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(245, 158, 11, 0.1)',
-        'inner-glow': 'inset 0 1px 0 rgba(255, 255, 255, 0.03)',
-      },
-      backgroundImage: {
-        'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
       },
     },
   },
