@@ -18,6 +18,7 @@ const footerLinks: Record<string, FooterLink[]> = {
     { label: 'Configuration', href: '/docs/configuration' },
     { label: 'API Reference', href: '/docs/api' },
     { label: 'CLI Reference', href: '/docs/cli' },
+    { label: 'MCP Server', href: '/docs/mcp' },
   ],
   Community: [
     { label: 'GitHub', href: 'https://github.com/vesta-infra/vesta-kubernetes', external: true },
@@ -27,26 +28,26 @@ const footerLinks: Record<string, FooterLink[]> = {
 };
 ---
 
-<footer class="border-t border-border/50 bg-surface-1/30">
-  <div class="max-w-6xl mx-auto px-6 py-16">
+<footer class="border-t border-border bg-surface-1">
+  <div class="container-site py-14">
     <div class="grid grid-cols-2 md:grid-cols-4 gap-10 md:gap-8">
       <!-- Logo + tagline -->
       <div class="col-span-2 md:col-span-1">
         <Logo class="mb-4" />
-        <p class="text-sm text-text-tertiary leading-relaxed mb-5">
+        <p class="text-sm text-text-tertiary leading-6 mb-5">
           Self-hosted PaaS for Kubernetes.<br />
           Deploy without manifests.
         </p>
-        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-3/50 border border-border/50">
-          <span class="w-1.5 h-1.5 rounded-full bg-green-500"></span>
-          <span class="text-[11px] font-mono text-text-secondary">GPL-3.0 Open Source</span>
-        </div>
+        <span class="badge">
+          <span class="w-1.5 h-1.5 rounded-full bg-status-success" aria-hidden="true"></span>
+          GPL-3.0 open source
+        </span>
       </div>
 
       <!-- Link columns -->
       {Object.entries(footerLinks).map(([section, links]) => (
         <div>
-          <h4 class="text-[11px] font-mono font-semibold text-text-secondary uppercase tracking-[0.1em] mb-4">{section}</h4>
+          <h4 class="text-meta font-medium text-text-primary mb-4">{section}</h4>
           <ul class="space-y-2.5">
             {links.map(link => (
               <li>
@@ -58,7 +59,7 @@ const footerLinks: Record<string, FooterLink[]> = {
                 >
                   {link.label}
                   {link.external && (
-                    <svg class="w-3 h-3 opacity-40" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                    <svg class="w-3 h-3 opacity-60" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 19.5l15-15m0 0H8.25m11.25 0v11.25" />
                     </svg>
                   )}
@@ -70,8 +71,8 @@ const footerLinks: Record<string, FooterLink[]> = {
       ))}
     </div>
 
-    <div class="mt-16 pt-6 border-t border-border/30 flex flex-col sm:flex-row items-center justify-between gap-4">
-      <p class="text-[12px] text-text-tertiary font-mono">
+    <div class="mt-14 pt-6 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-4">
+      <p class="text-meta text-text-tertiary">
         &copy; {new Date().getFullYear()} Vesta. All rights reserved.
       </p>
       <a

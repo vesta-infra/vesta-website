@@ -201,6 +201,17 @@ Deleting an add-on requires `--force`, and retains its volume unless the add-on 
 with `deletionPolicy: Delete`. Losing a database to a mistyped command is not a recoverable
 mistake.
 
+### AI assistants (MCP)
+
+Run an MCP server over stdio so an assistant such as Claude Code can inspect Vesta. It is
+read-only unless you pass `--allow-writes`:
+
+```bash
+claude mcp add vesta -- vesta mcp --api-url https://vesta.example.com --token $VESTA_TOKEN
+```
+
+See [MCP server](/docs/mcp) for the tools, the token scopes to use and other clients.
+
 ### Pipelines (deprecated)
 
 ```bash

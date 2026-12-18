@@ -19,24 +19,24 @@ const { Content } = await entry.render();
   description={entry.data.description}
   article={{ publishedTime: entry.data.date.toISOString(), author: entry.data.author }}
 >
-  <div class="pt-16">
-    <article class="py-24 lg:py-32">
-      <div class="max-w-3xl mx-auto px-6">
-        <div class="mb-10">
-          <a href="/blog" class="text-sm text-text-tertiary hover:text-accent transition-colors inline-flex items-center gap-1.5 mb-6">
+  <div class="pt-14">
+    <article class="py-14 lg:py-20">
+      <div class="container-site max-w-3xl">
+        <div class="mb-10 pb-8 border-b border-border">
+          <a href="/blog" class="btn-quiet -ml-3 mb-6">
             <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
             </svg>
             Back to Blog
           </a>
-          <div class="flex items-center gap-3 mb-4">
-            <time class="text-[11px] font-mono text-text-tertiary uppercase tracking-wider">
+          <div class="flex items-center gap-2 mb-3 text-meta text-text-tertiary">
+            <time datetime={entry.data.date.toISOString()}>
               {entry.data.date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
             </time>
-            <span class="text-text-tertiary">·</span>
-            <span class="text-[11px] font-mono text-text-tertiary">{entry.data.author}</span>
+            <span aria-hidden="true">·</span>
+            <span>{entry.data.author}</span>
           </div>
-          <h1 class="font-display italic text-4xl md:text-5xl text-text-primary leading-tight">
+          <h1 class="page-title">
             {entry.data.title}
           </h1>
         </div>

@@ -32,62 +32,50 @@ const platforms = [
 ];
 ---
 
-<section class="relative py-24 lg:py-32">
-  <div class="max-w-4xl mx-auto px-6">
-    <div class="text-center mb-16 reveal">
-      <span class="text-[11px] font-mono font-semibold text-accent uppercase tracking-[0.15em] mb-4 block">Comparison</span>
-      <h2 class="font-display italic text-4xl md:text-5xl text-text-primary mb-4">
-        Why Vesta?
-      </h2>
-      <p class="text-text-secondary text-lg max-w-2xl mx-auto">
+<section class="section border-b border-border-subtle">
+  <div class="container-site">
+    <div class="section-head reveal">
+      <span class="eyebrow">Comparison</span>
+      <h2 class="section-title mb-4">Why Vesta?</h2>
+      <p class="lede">
         The flexibility of Kubernetes with the simplicity of a PaaS — at no cost.
       </p>
     </div>
 
-    <div class="reveal overflow-x-auto" style="transition-delay: 100ms">
-      <div class="card overflow-hidden min-w-[600px]">
-        <table class="w-full">
-          <thead>
-            <tr class="border-b border-border">
-              <th class="text-left text-[11px] font-mono font-semibold text-text-secondary uppercase tracking-wider px-5 py-4 bg-surface-2/30">Feature</th>
-              {platforms.map(p => (
-                <th class:list={[
-                  'text-center text-[11px] font-mono font-semibold uppercase tracking-wider px-4 py-4 bg-surface-2/30',
-                  p.highlight ? 'text-accent' : 'text-text-secondary',
-                ]}>
-                  {p.name}
-                  {p.highlight && <div class="h-0.5 w-8 mx-auto mt-1.5 bg-accent rounded-full"></div>}
-                </th>
+    <div class="card overflow-x-auto reveal">
+      <table class="w-full min-w-[560px] text-sm">
+        <thead>
+          <tr class="bg-surface-3">
+            <th scope="col" class="text-left text-meta font-medium text-text-secondary px-5 h-10 border-b border-border">Feature</th>
+            {platforms.map(p => (
+              <th scope="col" class:list={[
+                'text-center text-meta font-medium px-4 h-10 border-b border-border w-[16%]',
+                p.highlight ? 'text-text-primary bg-surface-4' : 'text-text-secondary',
+              ]}>
+                {p.name}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {features.map((feature, fi) => (
+            <tr class="border-b border-border-subtle last:border-0">
+              <th scope="row" class="text-left font-normal px-5 h-12 text-text-secondary">{feature}</th>
+              {platforms.map((p) => (
+                <td class:list={['text-center px-4 h-12', p.highlight && 'bg-surface-3']}>
+                  {p.checks[fi] ? (
+                    <svg class:list={['w-4 h-4 inline-block', p.highlight ? 'text-accent' : 'text-text-primary']} fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" role="img" aria-label="Yes">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                    </svg>
+                  ) : (
+                    <span class="text-text-quaternary" role="img" aria-label="No">—</span>
+                  )}
+                </td>
               ))}
             </tr>
-          </thead>
-          <tbody>
-            {features.map((feature, fi) => (
-              <tr class="border-b border-border/30 last:border-0">
-                <td class="px-5 py-3.5 text-sm text-text-secondary">{feature}</td>
-                {platforms.map((p) => (
-                  <td class="text-center px-4 py-3.5">
-                    {p.checks[fi] ? (
-                      <span class:list={[
-                        'inline-flex items-center justify-center w-5 h-5 rounded-full text-[11px]',
-                        p.highlight
-                          ? 'bg-accent/15 text-accent'
-                          : 'bg-surface-3 text-text-secondary',
-                      ]}>
-                        ✓
-                      </span>
-                    ) : (
-                      <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-surface-3/50 text-text-tertiary text-[11px]">
-                        ✗
-                      </span>
-                    )}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+          ))}
+        </tbody>
+      </table>
     </div>
   </div>
 </section>

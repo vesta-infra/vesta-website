@@ -2,10 +2,37 @@
 @tailwind components;
 @tailwind utilities;
 
+/* True Black tokens (Vesta-UI-PRD §2.1). Tailwind mirrors these in tailwind.config.mjs. */
+:root {
+  color-scheme: dark;
+  --canvas: #000000;
+  --sidebar: #080808;
+  --panel: #0D0D0D;
+  --raised: #141414;
+  --hover: #1A1A1A;
+  --border: #242424;
+  --control-edge: #666666;
+  --text: #FAFAFA;
+  --secondary: #A3A3A3;
+  --muted: #858585;
+  --accent: #FF9500;
+  --on-accent: #000000;
+  --success: #34D399;
+  --warning: #FBBF24;
+  --danger: #F87171;
+  --info: #60A5FA;
+  --focus: #FF9500;
+  --radius-panel: 12px;
+  --radius-control: 8px;
+  --radius-badge: 6px;
+  --gap: 16px;
+}
+
 @layer base {
   html {
-    scrollbar-color: #2d3f5e transparent;
+    scrollbar-color: #2E2E2E transparent;
     scrollbar-width: thin;
+    -webkit-text-size-adjust: 100%;
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -14,20 +41,21 @@
     }
   }
 
-  /* Visible keyboard focus everywhere, without a ring on mouse clicks */
+  /* 2px amber focus ring with a 2px black offset */
   :focus-visible {
-    outline: 2px solid theme('colors.accent.DEFAULT');
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
     border-radius: 4px;
   }
 
   body {
-    @apply bg-surface-0 text-text-primary antialiased;
-    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    @apply bg-surface-0 text-text-primary font-sans antialiased text-[15px] leading-6;
+    font-feature-settings: 'ss01' on;
   }
 
   h1, h2, h3, h4, h5, h6 {
     text-wrap: balance;
+    letter-spacing: -0.015em;
   }
 
   p, li {
@@ -39,81 +67,149 @@
   }
 
   ::selection {
-    @apply bg-accent/25 text-accent-glow;
+    background: rgba(255, 149, 0, 0.28);
+    color: #FAFAFA;
   }
 
   ::-webkit-scrollbar {
-    @apply w-[6px];
+    width: 8px;
+    height: 8px;
   }
   ::-webkit-scrollbar-track {
-    @apply bg-transparent;
+    background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    @apply bg-border/60 rounded-full hover:bg-border-hover;
+    background: #242424;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #2E2E2E;
   }
 }
 
 @layer components {
+  /* Layout */
+  .container-site {
+    @apply max-w-6xl mx-auto px-4 sm:px-6 lg:px-8;
+  }
+  .section {
+    @apply py-20 lg:py-28;
+  }
+  .section-head {
+    @apply max-w-2xl mb-12;
+  }
+  .eyebrow {
+    @apply block text-meta font-medium text-text-secondary mb-3;
+  }
+  .display-title {
+    @apply text-[clamp(2.25rem,4.6vw,3.5rem)] leading-[1.08] font-semibold tracking-[-0.03em] text-text-primary;
+  }
+  .page-title {
+    @apply text-[clamp(2rem,4vw,2.75rem)] leading-[1.12] font-semibold tracking-[-0.025em] text-text-primary;
+  }
+  .section-title {
+    @apply text-[clamp(1.75rem,3vw,2.25rem)] leading-[1.15] font-semibold tracking-[-0.02em] text-text-primary;
+  }
+  .lede {
+    @apply text-[17px] leading-7 text-text-secondary;
+  }
+
+  /* Surfaces: flat panel, 1px border, no blur or shadow */
   .card {
-    @apply bg-surface-2/80 border border-border rounded-xl shadow-card shadow-inner-glow backdrop-blur-sm;
+    @apply bg-surface-2 border border-border rounded-panel;
   }
   .card-hover {
-    @apply card transition-all duration-300 ease-out;
+    @apply card transition-colors duration-150;
   }
   .card-hover:hover {
-    @apply border-accent/20 shadow-card-hover bg-surface-2;
-    transform: translateY(-4px);
+    @apply border-border-hover bg-surface-3;
+  }
+  .icon-tile {
+    @apply w-9 h-9 rounded-control bg-surface-3 border border-border flex items-center justify-center text-text-primary shrink-0;
+  }
+
+  /* Buttons: one solid amber primary per surface; neutral secondary */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 h-9 px-4 rounded-control text-sm font-medium whitespace-nowrap
+           transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-lg {
+    @apply h-11 px-5 text-[15px];
   }
   .btn-primary {
-    @apply px-6 py-3 bg-gradient-to-b from-accent to-accent-dim text-surface-0 rounded-lg text-sm font-semibold font-body
-           transition-all duration-200 hover:shadow-glow hover:from-accent-glow hover:to-accent
-           active:scale-[0.98] inline-flex items-center gap-2;
+    @apply btn bg-accent text-on-accent hover:bg-accent-hover;
   }
+  .btn-ghost {
+    @apply btn bg-surface-3 text-text-primary border border-border hover:bg-surface-4 hover:border-border-hover;
+  }
+  .btn-quiet {
+    @apply btn text-text-secondary hover:text-text-primary hover:bg-surface-4;
+  }
+
   .skip-link {
     /* w-max keeps it shrink-to-fit — as a child of the flex body it would otherwise
        stretch to the viewport width and push the page 1rem wider than the screen. */
-    @apply absolute left-4 top-4 z-[100] w-max -translate-y-24 px-4 py-2 rounded-lg text-sm font-semibold
-           bg-accent text-surface-0 transition-transform duration-200;
+    @apply absolute left-4 top-4 z-[100] w-max -translate-y-24 px-4 py-2 rounded-control text-sm font-semibold
+           bg-accent text-on-accent transition-transform duration-150;
   }
   .skip-link:focus {
     @apply translate-y-0;
   }
-  .btn-ghost {
-    @apply px-6 py-3 text-sm text-text-secondary rounded-lg border border-border font-body
-           transition-all duration-200 hover:text-text-primary hover:bg-surface-3 hover:border-border-hover
-           inline-flex items-center gap-2;
+
+  .badge {
+    @apply inline-flex items-center gap-1.5 h-6 px-2 rounded-badge border border-border bg-surface-3 text-xs font-medium text-text-secondary;
+  }
+
+  /* Terminal / code window */
+  .term {
+    @apply rounded-panel border border-border bg-surface-1 overflow-hidden;
+  }
+  .term-bar {
+    @apply flex items-center justify-between h-10 px-4 border-b border-border bg-surface-2;
+  }
+  .term-label {
+    @apply font-mono text-xs text-text-tertiary;
+  }
+  .term-action {
+    @apply font-mono text-xs text-text-secondary hover:text-text-primary transition-colors px-2 h-7 -mr-2 rounded-badge hover:bg-surface-4 inline-flex items-center gap-1.5;
   }
 
   /* Prose styling for docs/blog MDX content */
   .prose {
-    @apply text-text-secondary leading-relaxed;
+    @apply text-text-secondary text-[15px] leading-7;
   }
   .prose h1 {
-    @apply font-display italic text-text-primary text-4xl mb-6 mt-0;
+    @apply text-text-primary text-[32px] leading-[40px] font-semibold tracking-[-0.025em] mb-6 mt-0;
   }
   .prose h2 {
-    @apply font-display italic text-text-primary text-2xl mt-12 mb-4;
+    @apply text-text-primary text-[22px] leading-8 font-semibold tracking-[-0.015em] mt-12 mb-4 pt-8 border-t border-border-subtle;
   }
   .prose h3 {
-    @apply font-body font-semibold text-text-primary text-lg mt-8 mb-3;
+    @apply text-text-primary text-[17px] leading-6 font-semibold mt-8 mb-3;
+  }
+  .prose h4 {
+    @apply text-text-primary text-[15px] font-semibold mt-6 mb-2;
   }
   .prose p {
-    @apply mb-4 text-base;
+    @apply mb-4;
   }
   .prose a {
-    @apply text-accent hover:text-accent-glow underline underline-offset-4 decoration-accent/30 hover:decoration-accent transition-colors;
+    @apply text-text-primary underline underline-offset-4 decoration-border-strong hover:decoration-accent transition-colors;
   }
   .prose strong {
     @apply text-text-primary font-semibold;
   }
   .prose code {
-    @apply font-mono text-[13px] bg-surface-3/80 text-accent-glow px-1.5 py-0.5 rounded border border-border/50;
+    @apply font-mono text-[13px] bg-surface-3 text-text-primary px-1.5 py-0.5 rounded-badge border border-border;
   }
   .prose pre {
-    @apply bg-surface-1 border border-border rounded-lg p-4 overflow-x-auto mb-6 mt-2;
+    @apply bg-surface-1 border border-border rounded-panel p-4 overflow-x-auto mb-6 mt-2 text-tech;
+  }
+  .prose pre.astro-code {
+    background-color: #080808 !important;
   }
   .prose pre code {
-    @apply bg-transparent border-none p-0 text-text-primary text-[13px] leading-relaxed;
+    @apply bg-transparent border-none p-0 text-[13px] leading-5;
   }
   .prose ul {
     @apply list-none pl-0 mb-4 space-y-2;
@@ -122,111 +218,64 @@
     @apply pl-5 relative;
   }
   .prose ul li::before {
-    content: '▸';
-    @apply absolute left-0 text-accent/60;
+    content: '';
+    @apply absolute left-1 top-[11px] w-1.5 h-1.5 rounded-full bg-border-strong;
   }
   .prose ol {
     @apply list-decimal pl-6 mb-4 space-y-2;
   }
   .prose ol li {
-    @apply marker:text-accent/60;
+    @apply marker:text-text-tertiary marker:font-mono marker:text-[13px];
   }
   .prose blockquote {
-    @apply border-l-2 border-accent/30 pl-4 italic text-text-secondary/80 my-6;
+    @apply border-l-2 border-border-strong pl-4 text-text-secondary my-6;
   }
   .prose table {
-    @apply w-full border-collapse mb-6;
+    @apply w-full border-collapse mb-6 text-sm block overflow-x-auto sm:table;
   }
   .prose th {
-    @apply text-left text-[11px] font-mono font-semibold text-text-secondary uppercase tracking-wider
-           px-4 py-3 border-b border-border bg-surface-1;
+    @apply text-left text-meta font-medium text-text-secondary px-4 h-10 align-middle border-b border-border bg-surface-3 whitespace-nowrap;
   }
   .prose td {
-    @apply px-4 py-3 border-b border-border/50 text-sm;
+    @apply px-4 py-3 border-b border-border-subtle align-top;
+  }
+  .prose td code {
+    @apply whitespace-nowrap;
   }
   .prose hr {
     @apply border-border my-10;
   }
+  .prose img {
+    @apply rounded-panel border border-border;
+  }
 }
 
 @layer utilities {
-  .noise-bg {
-    position: relative;
-  }
-  .noise-bg::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    opacity: 0.03;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-    background-repeat: repeat;
-    background-size: 256px 256px;
-    pointer-events: none;
-    z-index: 0;
-  }
-  .noise-bg > * {
-    position: relative;
-    z-index: 1;
+  .tabular {
+    font-variant-numeric: tabular-nums;
   }
 
-  .dot-grid {
-    background-image: radial-gradient(circle, rgba(245, 158, 11, 0.06) 1px, transparent 1px);
-    background-size: 24px 24px;
-  }
-
-  .gradient-border {
-    position: relative;
-  }
-  .gradient-border::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    padding: 1px;
-    background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), transparent 40%, transparent 60%, rgba(245, 158, 11, 0.15));
-    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    pointer-events: none;
-  }
-
-  .text-gradient {
-    background: linear-gradient(135deg, #f59e0b, #fbbf24, #f59e0b);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-  }
-
-  /* Scroll-triggered reveal */
+  /* Scroll reveal: a short opacity fade, no travel */
   .reveal {
     opacity: 0;
-    transform: translateY(20px);
-    transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1), transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+    transition: opacity 0.4s ease-out;
   }
   .reveal.visible {
     opacity: 1;
-    transform: translateY(0);
   }
 
   @media (prefers-reduced-motion: no-preference) {
     @supports ((animation-timeline: view()) and (animation-range: entry)) {
       @keyframes reveal-in {
-        from {
-          opacity: 0;
-          transform: translateY(30px);
-        }
-        to {
-          opacity: 1;
-          transform: translateY(0);
-        }
+        from { opacity: 0; }
+        to { opacity: 1; }
       }
       .reveal {
-        animation: reveal-in auto cubic-bezier(0.16, 1, 0.3, 1) both;
+        animation: reveal-in auto linear both;
         animation-timeline: view();
-        animation-range: entry 5% cover 30%;
+        animation-range: entry 0% cover 20%;
         transition: none;
         opacity: 1;
-        transform: none;
       }
     }
   }
@@ -245,6 +294,5 @@
 
   .reveal {
     opacity: 1 !important;
-    transform: none !important;
   }
 }

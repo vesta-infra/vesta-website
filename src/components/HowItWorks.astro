@@ -27,53 +27,34 @@ const steps = [
 ];
 ---
 
-<section class="relative py-24 lg:py-32 overflow-hidden">
-  <!-- Ambient -->
-  <div class="absolute left-1/2 top-0 bottom-0 w-px bg-gradient-to-b from-transparent via-border to-transparent hidden lg:block"></div>
-
-  <div class="max-w-6xl mx-auto px-6">
-    <div class="text-center mb-20 reveal">
-      <span class="text-[11px] font-mono font-semibold text-accent uppercase tracking-[0.15em] mb-4 block">How it works</span>
-      <h2 class="font-display italic text-4xl md:text-5xl text-text-primary">
-        Three commands. That's it.
-      </h2>
+<section class="section border-b border-border-subtle">
+  <div class="container-site">
+    <div class="section-head reveal">
+      <span class="eyebrow">How it works</span>
+      <h2 class="section-title">Three commands. That's it.</h2>
     </div>
 
-    <div class="space-y-16 lg:space-y-24">
-      {steps.map((step, i) => (
-        <div class:list={[
-          'reveal grid lg:grid-cols-2 gap-8 lg:gap-16 items-center',
-        ]} style={`transition-delay: ${i * 100}ms`}>
-          <!-- Text -->
-          <div class:list={[i % 2 === 1 && 'lg:order-2']}>
-            <div class="flex items-center gap-4 mb-4">
-              <span class="font-mono text-sm text-accent/60">{step.number}</span>
-              <div class="h-px flex-1 bg-gradient-to-r from-accent/20 to-transparent"></div>
+    <ol class="card divide-y divide-border overflow-hidden">
+      {steps.map((step) => (
+        <li class="grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] reveal">
+          <div class="p-5 lg:p-6">
+            <div class="flex items-center gap-3 mb-2">
+              <span class="font-mono text-xs text-text-secondary tabular w-7 h-7 rounded-badge bg-surface-3 border border-border flex items-center justify-center" aria-hidden="true">{step.number}</span>
+              <h3 class="text-base font-semibold text-text-primary">{step.title}</h3>
             </div>
-            <h3 class="font-display italic text-3xl text-text-primary mb-3">{step.title}</h3>
-            <p class="text-text-secondary leading-relaxed">{step.description}</p>
+            <p class="text-sm leading-6 text-text-secondary max-w-sm">{step.description}</p>
           </div>
-
-          <!-- Code block -->
-          <div class:list={[i % 2 === 1 && 'lg:order-1']}>
-            <div class="relative rounded-xl border border-border bg-surface-1/90 overflow-hidden group">
-              <div class="flex items-center justify-between px-4 py-2.5 border-b border-border/50 bg-surface-2/30">
-                <div class="flex items-center gap-2">
-                  <div class="w-2 h-2 rounded-full bg-accent/40"></div>
-                  <span class="text-[11px] font-mono text-text-tertiary">terminal</span>
-                </div>
-                <button
-                  class="copy-btn text-[11px] font-mono text-text-tertiary hover:text-accent transition-colors"
-                  data-code={step.code}
-                >
-                  copy
-                </button>
+          <div class="p-4 lg:p-5 pt-0 lg:pt-5 min-w-0">
+            <div class="term">
+              <div class="term-bar">
+                <span class="term-label">terminal</span>
+                <button type="button" class="copy-btn term-action" data-code={step.code} aria-label={`Copy ${step.title.toLowerCase()} command`}>copy</button>
               </div>
-              <pre class="p-4 overflow-x-auto"><code class="font-mono text-[13px] text-text-primary leading-relaxed">{step.code}</code></pre>
+              <pre class="p-4 overflow-x-auto"><code class="font-mono text-tech text-text-primary">{step.code}</code></pre>
             </div>
           </div>
-        </div>
+        </li>
       ))}
-    </div>
+    </ol>
   </div>
 </section>
