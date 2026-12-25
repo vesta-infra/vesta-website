@@ -9,48 +9,46 @@ import '../styles/global.css';
 interface Props {
   title?: string;
   description?: string;
-  /** Set for blog posts so the page is marked up as an article. */
+  /** Structured data for this page. Every page gets the organization and site as well. */
+  schema?: Record<string, unknown>[];
   article?: {
     publishedTime: string;
     author: string;
   };
+  /** Path of a plain Markdown copy of this page. */
+  markdown?: string;
+  noindex?: boolean;
 }
 
 const {
   title = 'Vesta — Self-hosted PaaS for Kubernetes',
-  description = 'Deploy applications to Kubernetes without writing manifests. Open-source, self-hosted Platform-as-a-Service with git push deploys, secrets management, autoscaling, and more.',
+  description = 'Vesta is a free, open-source PaaS you run on your own Kubernetes cluster. Deploy from an image, git or an API call, without writing manifests.',
+  schema = [],
   article,
+  markdown,
+  noindex = false,
 } = Astro.props;
 
-const canonicalURL = new URL(Astro.url.pathname, Astro.site);
+// Without a trailing slash, like every link on the site.
+const canonicalURL = new URL(Astro.url.pathname.replace(/(.)\/$/, '$1'), Astro.site);
 const ogImage = new URL('/og.png', Astro.site);
+const home = new URL('/', Astro.site).href;
 
-const structuredData = article
-  ? {
-      '@context': 'https://schema.org',
-      '@type': 'BlogPosting',
-      headline: title,
-      description,
-      datePublished: article.publishedTime,
-      author: { '@type': 'Organization', name: article.author },
-      publisher: { '@type': 'Organization', name: 'Vesta' },
-      image: ogImage.href,
-      mainEntityOfPage: canonicalURL.href,
-    }
-  : {
-      '@context': 'https://schema.org',
-      '@type': 'SoftwareApplication',
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Organization',
+      '@id': `${home}#organization`,
       name: 'Vesta',
-      description,
-      url: Astro.site?.href,
-      applicationCategory: 'DeveloperApplication',
-      operatingSystem: 'Kubernetes',
-      license: 'https://www.gnu.org/licenses/gpl-3.0.html',
-      isAccessibleForFree: true,
-      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-      softwareHelp: new URL('/docs/getting-started', Astro.site).href,
-      codeRepository: 'https://github.com/vesta-infra/vesta-kubernetes',
-    };
+      url: home,
+      logo: ogImage.href,
+      sameAs: ['https://github.com/vesta-infra/vesta-kubernetes'],
+    },
+    { '@type': 'WebSite', '@id': `${home}#website`, name: 'Vesta', url: home, publisher: { '@id': `${home}#organization` } },
+    ...schema,
+  ],
+};
 ---
 
 <!DOCTYPE html>
@@ -62,7 +60,8 @@ const structuredData = article
   <meta name="theme-color" content="#000000" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="apple-touch-icon" href="/og.png" />
-  <link rel="canonical" href={canonicalURL} />
+  {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonicalURL} />}
+  {markdown && <link rel="alternate" type="text/markdown" href={new URL(markdown, Astro.site)} />}
   <link rel="alternate" type="application/rss+xml" title="Vesta Blog" href={new URL('/rss.xml', Astro.site)} />
 
   <!-- Open Graph -->
@@ -86,7 +85,7 @@ const structuredData = article
 
 
   <title>{title}</title>
-  <script type="application/ld+json" set:html={JSON.stringify(structuredData)} is:inline />
+  <script type="application/ld+json" set:html={JSON.stringify(structuredData).replace(/</g, '\\u003c')} is:inline />
   <ClientRouter />
 </head>
 <body class="min-h-screen flex flex-col">

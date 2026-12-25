@@ -12,11 +12,25 @@ export async function getStaticPaths() {
 
 const { entry } = Astro.props;
 const { Content } = await entry.render();
+const url = `${Astro.site!.origin}/blog/${entry.slug}`;
+const organization = { '@id': `${Astro.site!.origin}/#organization` };
+const schema = [{
+  '@type': 'BlogPosting',
+  headline: entry.data.title,
+  description: entry.data.description,
+  datePublished: entry.data.date.toISOString(),
+  author: { '@type': 'Organization', name: entry.data.author },
+  publisher: organization,
+  image: `${Astro.site!.origin}/og.png`,
+  mainEntityOfPage: url,
+}];
 ---
 
 <BaseLayout
-  title={`${entry.data.title} — Vesta Blog`}
+  title={`${entry.data.title} — Vesta`}
   description={entry.data.description}
+  schema={schema}
+  markdown={`/blog/${entry.slug}.md`}
   article={{ publishedTime: entry.data.date.toISOString(), author: entry.data.author }}
 >
   <div class="pt-14">

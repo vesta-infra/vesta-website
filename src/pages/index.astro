@@ -8,9 +8,24 @@ import HowItWorks from '../components/HowItWorks.astro';
 import Architecture from '../components/Architecture.astro';
 import Comparison from '../components/Comparison.astro';
 import InstallCTA from '../components/InstallCTA.astro';
+
+const site = Astro.site!.origin;
+const schema = [{
+  '@type': 'SoftwareApplication',
+  name: 'Vesta',
+  description: 'A self-hosted, open-source Platform-as-a-Service for Kubernetes. Deploys apps from an image, git or an API call without manifests.',
+  url: `${site}/`,
+  applicationCategory: 'DeveloperApplication',
+  operatingSystem: 'Kubernetes',
+  license: 'https://www.gnu.org/licenses/gpl-3.0.html',
+  isAccessibleForFree: true,
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  softwareHelp: `${site}/docs/getting-started`,
+  publisher: { '@id': `${site}/#organization` },
+}];
 ---
 
-<BaseLayout>
+<BaseLayout schema={schema}>
   <Hero />
   <Stats />
   <Screenshots />

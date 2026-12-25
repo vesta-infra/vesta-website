@@ -15,7 +15,7 @@ export async function GET(context) {
       description: post.data.description,
       pubDate: post.data.date,
       author: post.data.author,
-      link: `/blog/${post.slug}/`,
+      link: `/blog/${post.slug}`,
     })),
     customData: '<language>en-us</language>',
   });
