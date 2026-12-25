@@ -1,0 +1,108 @@
+---
+title: "Secrets, templates and routing"
+seoTitle: "Secrets, templates and routing"
+description: "Manage registry credentials, app templates, middlewares, log drains and cluster health from the Vesta dashboard."
+order: 6
+section: "Web UI"
+---
+
+# Secrets, templates and routing
+
+These pages hold things that more than one app can use.
+
+## Secrets
+
+Three kinds, managed separately.
+
+**Application secrets** are environment variables and mounted files, scoped to a project, an app, or a single environment. Values are write-only — only administrators and the project's owners can reveal one, and every reveal is recorded in the audit log.
+
+**Shared secrets** belong to a project and can be bound to any of its apps, one environment at a time. You enter the values, or have them [read from Vault or OpenBao](#values-from-vault-or-openbao).
+
+**Registry credentials** authenticate image pulls. Each one has a scope:
+
+- **Global** — usable by anyone who can reach the secrets page. Only an administrator can create one, because a credential everyone can use is an instance-wide decision.
+- **Project** — visible and usable only to that project's members.
+
+A credential that does not name a scope is global. Every credential created before scoping existed is in that state, and it stays that way: narrowing one that an app already pulls with would break that app's next deploy.
+
+The **test** button checks the credential against its registry and distinguishes bad credentials from an unreachable host. It also reports the case where a credential is stored in a form the cluster will not match — a Harbor credential entered as `https://harbor.example.com:443` does not match images at `harbor.example.com`, and the only symptom is an `ImagePullBackOff` that names the image rather than the credential. The fix is one click.
+
+Passwords are stored in Kubernetes Secrets, not in the credential object.
+
+### Values from Vault or OpenBao
+
+An administrator first [connects the server](/docs/ui-settings#secret-stores) and opens it to the project. Then, under **Shared secrets → New Shared Secret**, choose **Read them from a secret store**:
+
+- **Path** is where the values are, without the engine name. Write `{environment}` in it to read a different path in each environment: `{environment}/database` reads `dev/database` in dev and `production/database` in production.
+- **Values to take** picks and renames values, such as `password` as `DB_PASSWORD`. Leave it empty to take everything at the path.
+
+Bind it to apps like any other shared secret.
+
+Vesta reads the values again every five minutes, or as often as the store is set to. When one has changed, the apps bound to it restart with the new value. **Read again now** does it at once.
+
+If a read fails, apps keep the last values that worked, and the secret shows the reason. That includes a value that has disappeared from the store: Vesta does not restart an app without a value it had.
+
+The values can only be changed in the store. They are not written to exports of the project, which carry the path instead. An existing shared secret cannot be switched over; create a new one, bind it, and unbind the old one.
+
+## Templates
+
+One-click deploys for common databases, caches, message brokers and tools, including PostgreSQL, MySQL, MongoDB, Redis, Valkey, RabbitMQ, Kafka and MinIO. A template creates an ordinary app and starts it straight away.
+
+For a database your apps depend on, consider an [add-on](/docs/ui-projects#add-ons) instead. Add-ons generate credentials and give each environment its own data.
+
+### Container registry
+
+Builds need somewhere to push images. **Templates → Container Registry → Set up** offers two ways, and both end with a credential you can pick when creating an app:
+
+- **Host one here** runs the open-source `registry:2` in one of the project's environments. It needs a hostname that points at your ingress controller and a certificate your nodes trust, because nodes pull images over HTTPS. Vesta generates the login and shows its password once.
+- **Use an existing one** saves and checks a login for Docker Hub, GHCR, ECR, Harbor or another registry.
+
+## Middlewares
+
+A middleware is a rule for incoming traffic. Create it once here, then attach it to an environment from the **Middlewares** section of an app's overview. Several can be attached, and they apply from top to bottom.
+
+| Type | What it does |
+|---|---|
+| Rate limit | Caps requests per client |
+| Basic auth | Asks for a username and password |
+| IP allow list | Rejects requests from other addresses |
+| Headers & CORS | Sets request and response headers |
+| Strip prefix | Removes a path prefix before the request reaches the app |
+| Compress | Compresses responses |
+| Retry | Tries again when the app closes the connection without answering |
+| Circuit breaker | Stops sending traffic to an app that is failing |
+| Buffering | Caps the size of requests and responses |
+| Raw / plugin | Passes a Traefik middleware through unchanged |
+
+Every type works on Traefik. On ingress-nginx, only rate limits, basic auth, IP allow lists and the CORS part of headers do, and they run in NGINX's own order. The app's **Middlewares** section says when one is not active, or does less than on Traefik. Two things to know there:
+
+- Behind a load balancer, turn on `use-forwarded-headers` in ingress-nginx before attaching an IP allow list, or it can block everyone.
+- Checking a basic auth password briefly holds up every app behind the same NGINX, so keep it to low-traffic staging sites and internal tools.
+
+Order matters: an allow list above basic auth turns unknown addresses away without asking them for a password.
+
+## Log drains
+
+Kubernetes throws a pod's logs away with the pod. A log drain sends them somewhere that keeps them, for every app, one project or a single app.
+
+Drains can send to an HTTP endpoint, Grafana Loki, syslog, Elasticsearch, Datadog, OpenObserve, an aggregator you already run, or object storage.
+
+## Health
+
+Every app's pod readiness, restart count and last deployment on one page. A rising restart count on an app that says **Running** usually means it is crashing and recovering; its [logs](/docs/ui-apps#find-out-why-an-app-is-failing) will say why.
+
+## Cluster
+
+Shows everything in the cluster, not only what Vesta made: nodes, volumes, pods in any namespace, and custom resources. Only instance admins see it, and it is off until someone turns it on:
+
+```bash
+vesta cluster-access enable
+```
+
+Run that where Helm can reach the cluster with admin rights. `vesta cluster-access disable` turns it off again.
+
+Pick a type on the left, then click a row to see its YAML and recent events, or logs for a pod. From there you can edit or delete it. **Terminal** opens a shell with `kubectl` ready to use.
+
+- **It asks who you are.** Changes, showing Secret values and the terminal need your password or passkey, once every 30 minutes. These are recorded in the audit log, but the commands you type in the terminal are not.
+- **Change apps in Vesta, not here.** If you edit an app's Deployment, Vesta puts it back.
+- **Turn it on only if you need it.** Anyone who takes over an instance admin's account could then control the whole cluster. Give admins a second factor first.

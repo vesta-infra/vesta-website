@@ -1,0 +1,153 @@
+---
+title: "Run your own PaaS on one server with k3s and Vesta"
+description: "Turn a single Linux server into a place to deploy apps, with HTTPS and a dashboard. Install k3s, install Vesta, and put your first app online."
+date: 2026-12-25
+author: "Vesta Team"
+---
+
+You do not need a big cluster to run your own deployment platform. One Linux server is enough. In this guide you install Kubernetes on it with [k3s](https://k3s.io), add Vesta, and put an app online over HTTPS.
+
+After the first few commands, everything happens in the dashboard. You will not write any Kubernetes manifests.
+
+## What you need
+
+- **A Linux server** with a public IP address, such as a small cloud VM. k3s itself needs at least 2 CPU cores and 2 GB of memory. Take 4 GB to leave room for your apps.
+- **A user with `sudo`** on that server.
+- **A domain name** whose DNS records you can edit. This guide uses `example.com`.
+- **Ports 80 and 443** open to the internet. Keep port 6443, the Kubernetes API, closed to it.
+
+If the server runs `ufw`, k3s recommends turning it off. To keep it, allow these:
+
+```bash
+sudo ufw allow OpenSSH
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+sudo ufw allow from 10.42.0.0/16 to any
+sudo ufw allow from 10.43.0.0/16 to any
+```
+
+The last two are k3s's internal networks for pods and services. For other systems, see the [k3s requirements](https://docs.k3s.io/installation/requirements).
+
+## 1. Install k3s
+
+k3s is Kubernetes in a single small program. Sign in to the server and run:
+
+```bash
+curl -sfL https://get.k3s.io | sh -
+```
+
+This installs `kubectl` too, and starts Kubernetes again whenever the server restarts. It also brings Traefik, which receives web traffic on ports 80 and 443 and passes it to your apps.
+
+Only root can read the file that gives access to the cluster, so make a copy for your own user:
+
+```bash
+mkdir -p ~/.kube
+sudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config
+sudo chown "$(id -u):$(id -g)" ~/.kube/config
+chmod 600 ~/.kube/config
+echo 'export KUBECONFIG=~/.kube/config' >> ~/.bashrc
+export KUBECONFIG=~/.kube/config
+```
+
+That file gives full control of the cluster, so treat it like a password. If you already have a `~/.kube/config`, copy to another name instead.
+
+Check that the server is ready:
+
+```bash
+kubectl get nodes
+```
+
+The `STATUS` column should say `Ready`. It can take half a minute.
+
+## 2. Install Vesta
+
+Vesta is installed with Helm, the Kubernetes package manager. Install Helm first, then Vesta:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+curl -fsSL https://getvesta.sh/install.sh | VESTA_INGRESS_CLASS=traefik sh
+```
+
+`VESTA_INGRESS_CLASS=traefik` tells Vesta to publish apps through the Traefik that came with k3s. The installer also sets up a small PostgreSQL database for Vesta's own data. The images take a few minutes to download.
+
+## 3. Create your account
+
+The dashboard is not public yet. Open a tunnel to it from **your own computer**:
+
+```bash
+ssh -L 8080:localhost:8080 you@your-server
+```
+
+Then, in that same session on the server:
+
+```bash
+kubectl port-forward -n vesta-system svc/vesta-ui 8080:80
+```
+
+Visit [http://localhost:8080/setup](http://localhost:8080/setup) and create the first admin account. Leave the tunnel open for the next step.
+
+## 4. Give the dashboard a domain and HTTPS
+
+First add two DNS records, both pointing at your server's public IP address:
+
+| Type | Name | For |
+|---|---|---|
+| `A` | `vesta.example.com` | The dashboard |
+| `A` | `*.apps.example.com` | Every app you deploy |
+
+Then, in Vesta, open **Settings → SSL Certificates**:
+
+1. Press **Install cert-manager** and confirm your password. cert-manager is the tool that requests certificates and renews them. It takes a minute or two.
+2. Press **Add provider** and pick Let's Encrypt. Enter your email address, leave the validation method on **HTTP-01**, and save. Make it the default.
+3. Under **Dashboard Domain**, enter `vesta.example.com`, turn HTTPS on and save.
+
+The page may show a private address to point DNS at, because many cloud servers do not know their own public one. Use the public address.
+
+Once the certificate arrives, usually within a minute, open `https://vesta.example.com` and sign in. You can now close the tunnel.
+
+## 5. Deploy an app
+
+Try it with [whoami](https://hub.docker.com/r/traefik/whoami), a tiny web server that prints the request it receives.
+
+1. Open **Projects** and create a project, then add an environment to it called `production`.
+2. In the project, press **Create App** and name it `whoami`.
+3. Select the `production` environment, and choose **Deploy an existing image**.
+4. Enter `traefik/whoami` as the image, `v1.11.0` as the tag and `80` as the port. Press **Create App**.
+
+![The create app form in Vesta, asking how the app should get its image](../../assets/screens/create-app.png)
+
+A new app starts out stopped, so you can add secrets, volumes or a database before it runs. This one needs only an address:
+
+1. Choose **Edit** from the **⋮** menu.
+2. Under the `production` environment, add the domain `whoami.apps.example.com`, turn on **TLS** and save.
+3. Press **Start**.
+
+![A newly created app in Vesta, stopped, with a Start button](../../assets/screens/app-stopped.png)
+
+The **Domains** panel shows when the certificate has been issued. Then open `https://whoami.apps.example.com`. Your server is now running its first app.
+
+To deploy a new version later, choose another tag in Vesta. You can also let your CI do it [through the API](/docs/api#deployments), or have Vesta [build from git](/docs/ui-apps).
+
+## Before you rely on it
+
+One server is a good home for side projects, internal tools and staging. If it goes down, so does everything on it, so do these early:
+
+- **Set up email** under **Settings → Notifications**. Without it, Vesta cannot send password resets or invites.
+- **Download a backup** under **Settings → Backup** and keep it somewhere else. It holds your projects, apps, settings and secrets, but not the data inside your databases and volumes, so back those up separately.
+- **Consider a managed database** for Vesta's own data. **Settings → System → Database** copies everything across and switches over.
+- **Keep both up to date.** Vesta shows new releases under **Settings → System**. To update k3s, [run its install command again](https://docs.k3s.io/upgrades/manual).
+
+When one server is no longer enough, k3s can [add more](https://docs.k3s.io/quick-start), and Vesta will use them.
+
+## Something not working?
+
+| What you see | What to check |
+|---|---|
+| `permission denied` reading `k3s.yaml` | Run `export KUBECONFIG=~/.kube/config` |
+| The certificate stays pending | The DNS name must lead to your server's public address, and port 80 must be open |
+| 404 on an app's address | The app must be started, and **Ingress class** under **Settings → Platform** must be `traefik` |
+| The app does not start | Open it in Vesta. The reason is shown next to its status |
+
+To remove everything, including your apps and their data, run `/usr/local/bin/k3s-uninstall.sh`.
+
+For the rest of what Vesta does, see the [documentation](/docs/getting-started). If you get stuck, [open an issue](https://github.com/vesta-infra/vesta-kubernetes/issues).

@@ -1,0 +1,153 @@
+---
+title: "Apps"
+seoTitle: "Create, deploy and debug apps"
+description: "Create an app in the Vesta dashboard, deploy it from an image or git, then roll back, scale and debug it on Kubernetes."
+order: 5
+section: "Web UI"
+---
+
+# Apps
+
+An app is one deployable service. It belongs to a project and runs in one or more of its environments.
+
+## Create an app
+
+Open a project and press **Create App**, or use **Create app** on the Apps page.
+
+![The create app form, asking how the app should get its image](../../assets/screens/create-app.png)
+
+1. Name the app and choose its environments.
+2. Choose how it gets its image:
+
+| Option | Use it when |
+|---|---|
+| Deploy an existing image | The image is already in a registry |
+| Build from source | Vesta should build the image from a git repository |
+| Deploy on push, built elsewhere | Your CI builds the image, and a push should roll it out |
+| Start from a template | You want a ready-made database, cache or tool |
+
+3. Pick the image or repository, and the port your app listens on.
+4. Press **Create App**.
+
+### Start it when it is ready
+
+A new app is created **stopped**, so nothing runs before its secrets, volumes and databases are in place. Add what it needs, then press **Start**.
+
+![A newly created app, stopped, with a Start button](../../assets/screens/app-stopped.png)
+
+- Until its first start, the app's cron jobs do not run either.
+- Deploying to a stopped app sets its image but does not start it.
+- Apps created from a template start straight away.
+
+### Build without a Dockerfile
+
+**Build from source** offers three strategies. Only the first needs a Dockerfile.
+
+| Strategy | What it does |
+|---|---|
+| Dockerfile | Builds the Dockerfile at the path you give |
+| Nixpacks | Works out the language from your files and builds an image for it |
+| Buildpacks | Does the same with Cloud Native Buildpacks |
+
+Commit your lockfile, such as `package-lock.json`. Some builders install nothing without one, and the app then fails on its first import.
+
+Builds need a registry to push to. If you do not have one, [set one up from Templates](/docs/ui-platform#container-registry).
+
+### Choosing a repository
+
+When an app builds from source, the repository is picked from the git connections your instance has configured rather than typed by hand. If the repository you want is not listed, the **connect more repositories** button takes you to the provider to authorise it, and the list refreshes when you come back.
+
+GitHub, GitLab and Bitbucket are supported, including self-managed GitLab and Bitbucket Data Center. See [git connections](/docs/ui-settings#integrations) for adding one. The git server must be reachable over HTTPS.
+
+### Choosing an image
+
+When an app deploys a pre-built image, the repository and tag are chosen from the registry the credential points at. A tag you cannot select is a tag that does not exist — which used to surface only as an `ImagePullBackOff` after the deploy.
+
+## The app page
+
+![An app's overview, showing its image, pods and addresses](../../assets/screens/app-overview.png)
+
+| Tab | What it shows |
+|---|---|
+| Overview | Status, image, domains, in-cluster addresses, rate limits, middlewares, environments and deployment history |
+| Builds | Build history and logs, and **Trigger Build** |
+| Secrets | Variables and secrets for each environment |
+| CronJobs | Scheduled jobs that use the app's image and secrets |
+| Logs | Pod logs, live or from the previous container |
+| Terminal | A shell inside a running pod |
+| Metrics | CPU, memory, pod state and cost |
+| Files | The filesystem of a running container |
+| Schedule | Deployments queued for later |
+
+The **⋮** menu holds **Edit**, **Clone**, **Stop** and **Delete**.
+
+## Deploy
+
+1. Press **Deploy** and choose the environment.
+2. Pick or type the image tag. A reason is optional and is kept with the deployment.
+3. Press **Review deployment**, check the current and new image, and confirm.
+
+![The deploy drawer comparing the current image with the new one](../../assets/screens/deploy-review.png)
+
+Protected environments ask you to type the app's name before the button unlocks.
+
+To undo a release, find the version you want under **Deployment history** and press **Roll back**. To release later, use the **Schedule** tab.
+
+## Variables and secrets
+
+On the **Secrets** tab, choose an environment first. Each one has its own values.
+
+- **Variables** are for ordinary configuration. Everyone on the project can read them.
+- **Secrets** are hidden once saved. Only administrators and the project's owners can reveal them.
+- **Import .env** adds many at once.
+- **Shared secrets** come from the project, so several apps can use one value.
+
+## Rate limits
+
+The **Rate Limiting** panel on the Overview tab caps requests per second, requests per minute and simultaneous connections for each visitor's IP address, per environment. It works with Traefik and NGINX. Short bursts of up to five times the per-second or per-minute limit are let through.
+
+On Traefik, also set how many load balancers or CDNs stand in front of it. If one hides visitors' addresses and this is left at 0, all visitors share a single limit. Traefik must trust their `X-Forwarded-For` header as well.
+
+If the panel says limits are **not enforced**, they were saved before Vesta supported Traefik here. Open **Configure** and save to turn them on.
+
+To share one limit between apps, use a [middleware](/docs/ui-platform#middlewares) instead.
+
+## Domains, size and volumes
+
+Choose **Edit** from the **⋮** menu to change how the app runs:
+
+- **Networking** — the ports it listens on, and the service type.
+- **Health check** — how Kubernetes decides it is ready.
+- **Volumes** — mount existing persistent volume claims.
+- **Domains** and **TLS** — set per environment. Without a domain, an environment has no public address unless your instance has a domain template. **Redirect domains** forward to the main one. With TLS on, the **Domains** panel on the Overview tab shows whether the certificate has been issued, when it expires, and what it is waiting for if it has not.
+- **Pod size** — a preset, or your own CPU and memory values.
+- **Replicas**, **Autoscale** and **Scale to zero**.
+
+## Find out why an app is failing
+
+1. Read the reason beside its status. `ImagePullBackOff` means the cluster cannot fetch the image: check the tag and the registry credential.
+2. Open **Logs**. If the app keeps restarting, turn on **Previous** to see the output from before the last crash.
+3. For a build, open it on the **Builds** tab. Its log includes cloning and language detection as well as the build.
+4. Use **Terminal** and **Files** to look inside a running pod.
+
+## Cron jobs
+
+Cron jobs run on a schedule with the app's image and secrets. Disabling one keeps its history. **Stopping an app does not stop its cron jobs**; disable them separately if they should not run.
+
+## Clone an app
+
+**Clone** copies an app's settings under a new name. The copy starts out stopped and has no hostname of its own, unless your instance has a domain template.
+
+A clone refers to the same volumes as the original. In the same project it would read and write the same data, so point it at its own volume before starting it.
+
+## Sleep and scale to zero
+
+An app can scale to zero when idle and wake again on its first request. On the overview tab, **Sleep Mode** shows whether the app is asleep, and why it is or is not — an app that will not sleep tells you whether it is busy, whether Prometheus is missing, or whether auto-sleep is simply off.
+
+Health checks do not wake a sleeping app. `/healthz`, `/health`, `/readyz`, `/livez`, `/healthcheck`, `/-/healthy` and `/-/ready` are answered by Vesta while the app is down, so an uptime monitor does not hold it awake forever. `/status` and `/ping` are deliberately not on that list, because both are real application endpoints often enough that answering them for you would be worse than the problem being solved. Add them per app if your monitor uses one — note that setting the list replaces the defaults rather than adding to them.
+
+If your monitor polls `/` itself, it will wake the app every time. Point it at `/healthz` instead.
+
+## Security profile
+
+Where the platform has enabled pod hardening, the overview tab shows which profile this app runs under and lets you override it. The override exists because `restricted` is not something an instance can safely turn on for everything: one image that writes to its own filesystem would otherwise force the whole instance back to the weakest profile.

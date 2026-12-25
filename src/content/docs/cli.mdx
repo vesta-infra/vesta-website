@@ -1,6 +1,7 @@
 ---
 title: "CLI Reference"
-description: "Complete reference for the Vesta command-line tool."
+seoTitle: "CLI reference"
+description: "Install the Vesta command-line tool, then deploy, build, roll back, scale and debug Kubernetes apps from your terminal or CI."
 order: 5
 section: "Reference"
 ---
@@ -90,6 +91,32 @@ Add `--dry-run` to either to print the Helm command instead of running it.
 
 `vesta status` shows the running version of each component and whether a newer release
 exists.
+
+#### Full cluster access
+
+```bash
+vesta cluster-access enable
+vesta cluster-access disable
+```
+
+Turns the [Cluster page](/docs/ui-platform#cluster) on or off, without upgrading Vesta. It is off by default. Your kubeconfig needs cluster-admin rights. Add `--namespace` or `--release` if you did not install with the defaults, and `--dry-run` to see the Helm command first.
+
+#### Backup and restore
+
+Save the whole installation to one encrypted file and restore it in another cluster:
+
+```bash
+vesta backup create --out vesta-backup.json
+vesta backup restore vesta-backup.json --preview
+vesta backup restore vesta-backup.json
+vesta backup start-apps
+```
+
+The passphrase is asked for. In scripts, use `--passphrase-file` or `VESTA_BACKUP_PASSPHRASE`, and an API key with the **admin** scope.
+
+A restore changes nothing that already exists, and brings apps back stopped so you can load your data first. `start-apps` then starts them. `--start-apps` on the restore skips the wait.
+
+Data in add-ons and volumes is not included. See [what is](/docs/ui-settings#backup).
 
 ### Updating the CLI
 
@@ -200,6 +227,21 @@ vesta addons unbind cache --project my-project --app web
 Deleting an add-on requires `--force`, and retains its volume unless the add-on was created
 with `deletionPolicy: Delete`. Losing a database to a mistyped command is not a recoverable
 mistake.
+
+### Config from git
+
+Keep a project's apps as YAML in a git repository. [How syncing works](/docs/ui-projects#config-from-git) is described with the web UI.
+
+```bash
+vesta config export --project shop > apps.yaml                 # a file to start from
+vesta config add acme/config --project shop --path deploy      # shows what would change
+vesta config diff --project shop                               # read git again and compare
+vesta config sync --project shop                               # apply it
+vesta config list --project shop
+vesta config remove acme/config --project shop                 # the apps stay
+```
+
+`add` takes `--auto` to apply changes as they are pushed, and `--prune` to delete an app that is removed from git. For GitLab or Bitbucket give `--provider`, and `--host` for a self-managed server. `add`, `diff` and `sync` exit with an error when what is in git cannot be used.
 
 ### AI assistants (MCP)
 

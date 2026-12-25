@@ -1,0 +1,262 @@
+---
+title: "Settings"
+seoTitle: "Settings: users, HTTPS, email and backups"
+description: "Set up users and roles, HTTPS certificates, email, git connections, secret stores, backups and the database in Vesta."
+order: 7
+section: "Web UI"
+---
+
+# Settings
+
+Everyone can use **General** to manage their own account. Most other tabs are only shown to administrators.
+
+## General
+
+Your profile, password, second factor and API keys.
+
+**API keys** let CI and scripts call Vesta. Choose the narrowest scope that works: a key that only deploys needs **deploy**. The key is shown once, when you create it.
+
+**Instance Identity** is the public key someone needs to [send you a project](/docs/ui-projects#move-a-project-to-another-instance).
+
+## Teams and users
+
+Add people under **Users** and group them under **Teams**.
+
+## Roles
+
+| Role | Can do |
+|---|---|
+| Viewer | See apps, logs and metrics |
+| Deployer | Also deploy, roll back, restart, scale and trigger builds |
+| Maintainer | Also change configuration and secrets, and open a shell in pods |
+| Owner | Also reveal secret values, and add and remove members |
+| Admin | Everything, in every project, including these settings |
+
+Roles are given per project, and can be narrowed to one environment. The narrowest one wins.
+
+Secrets sit *above* deploy on that ladder. Being able to ship a release is a much smaller thing than being able to read the credentials the release runs with.
+
+Memberships do nothing until you turn on **Enforce memberships**. Before then, access follows each person's global role. Assign memberships first, or people will lose access when you switch it on.
+
+Administrators can also be required to use two-factor authentication here.
+
+## Notifications
+
+The mail server Vesta uses for its own email: **password resets** and **invites**. You do not need a project for this.
+
+![Email settings, with a mail server, login, From address and a test button](../../assets/screens/settings-email.png)
+
+1. Enter your provider's mail server and port. Port 587 is the usual choice; 465 also works.
+2. Enter the username and password, if it needs them.
+3. Set **From** to an address your provider lets you send as, such as `Vesta <vesta@example.com>`.
+4. Press **Save**, then **Send test**. If the server refuses, its own error is shown.
+
+The password is stored in a Kubernetes Secret and never shown again. Changing the mail server asks for it again, so it is not sent somewhere new by accident.
+
+If nothing is set here, Vesta uses the first email channel it finds in a project, as earlier versions did. Without either, **Forgot password?** is hidden and invites are not emailed.
+
+Messages about deploys and builds are set up [in each project](/docs/ui-projects#notifications).
+
+## Integrations
+
+Connect the git servers Vesta builds from. You can add several, including more than one account on the same server.
+
+### GitHub
+
+| | GitHub App | Access token |
+|---|---|---|
+| Set up with | **Create GitHub App** | **+ Add with access token** |
+| Private repositories | Yes | Yes |
+| Build status on commits | Yes | Yes |
+| Deploys on push | Automatically | After you add a webhook to each repository |
+| GitHub Enterprise Server | No | No |
+
+For a token, use a fine-grained one with *Contents: read* and *Commit statuses: write*, or a classic one with the `repo` scope. If you connect GitHub more than once, fill in **Owner** so each repository uses the right connection.
+
+After connecting, Vesta shows a webhook URL and secret. The secret is shown once. In each repository that should deploy on push:
+
+1. Open **Settings → Webhooks → Add webhook** on GitHub.
+2. Paste the URL and secret.
+3. Choose `application/json` as the content type, and send only the push event.
+
+### GitLab and Bitbucket
+
+Choose the provider under **+ Add with access token**. Set the server URL for self-managed GitLab or Bitbucket Data Center, and leave it blank for the hosted services. Add the webhook URL you are given to each repository.
+
+Bitbucket Cloud does not sign its webhooks, so treat that URL as a secret.
+
+Each connection gets its own webhook URL. Connections added by earlier releases keep working through the original one.
+
+### Secret stores
+
+HashiCorp Vault and OpenBao servers that [shared secrets](/docs/ui-platform#values-from-vault-or-openbao) can read their values from. Vesta reads key/value engines, version 1 or 2, and never writes to them.
+
+**Sign in with** has three choices:
+
+| | What you enter | Good to know |
+|---|---|---|
+| Kubernetes | A role | No credential to store or renew |
+| AppRole | A role ID and a secret ID | Enter a new secret ID before the old one expires |
+| Token | A token | Vesta renews it if it is renewable, and shows when it expires |
+
+For Kubernetes, the server needs a policy and a role for Vesta's service account. The role's audience must be `vault`. With OpenBao, use `bao` instead of `vault`:
+
+```bash
+vault policy write vesta - <<'EOF'
+path "secret/data/apps/*" { capabilities = ["read"] }
+EOF
+
+vault auth enable kubernetes
+vault write auth/kubernetes/config kubernetes_host="https://kubernetes.default.svc"
+vault write auth/kubernetes/role/vesta \
+  bound_service_account_names=vesta-operator \
+  bound_service_account_namespaces=vesta-system \
+  audience=vault token_policies=vesta token_ttl=1h
+```
+
+The `config` line is for a server running in the same cluster. One outside it also needs the cluster's address, its CA certificate and a token that may review others.
+
+Two settings decide who can read what:
+
+- **Projects that may use it.** No project can until you choose one.
+- **Only allow paths under.** With `apps/{project}`, a project called shop can only read below `apps/shop`. Without it, every project you allow can read anything the sign-in can.
+
+A credential is kept in a Kubernetes Secret and never shown again. If you change the server's address, you have to enter it again. A store cannot be removed while a shared secret reads from it.
+
+## Platform
+
+**App defaults** are what apps get unless they set their own.
+
+| Setting | What it does |
+|---|---|
+| Domain | The base for generated hostnames |
+| Hostname pattern | With `{{app}}-{{env}}.{{domain}}`, the shop app's staging environment gets `shop-staging.apps.example.com`. Empty turns this off |
+| Ingress class | Which ingress controller serves apps |
+| HTTP to HTTPS on Traefik | Turn off Vesta's redirect if Traefik already redirects everything |
+| Registry credentials for every app | Lets every app pull private images without choosing a credential |
+| Prometheus address | Where to read metrics, if Vesta does not find it |
+
+The pattern applies to every environment that has an ingress but no domain of its own, including ones already running. It also replaces a domain set for the whole app. Vesta lists what would move before you save.
+
+**App sizes** are the CPU and memory choices for apps and add-ons. Changing the numbers of a size restarts the apps on it. A size in use cannot be removed.
+
+**Access to Vesta** covers how the dashboard is reached:
+
+- **Public address**: used for links in emails. Setting the dashboard domain fills it in.
+- **Trusted proxies**: whose word to take for a visitor's address. Until this is set, the audit log records your proxy instead of the visitor. The page shows how your own request arrived, which tells you what to enter.
+- **Other allowed origins**: other addresses you open the dashboard from, for live logs and terminals.
+
+## SSL Certificates
+
+**Dashboard Domain** gives the dashboard a hostname, or changes it. The page shows the address to point it at in your DNS. When you change it:
+
+- The old hostname stops working at once.
+- Passkeys only work on the hostname they were made on. Anyone using one as a second factor needs a backup code or an authenticator app to sign in at the new one.
+- Links in emails follow along.
+
+Below it are the certificate issuers apps can request TLS certificates from, created as cert-manager `ClusterIssuer`s. The default is used by any app that does not pick its own.
+
+This needs [cert-manager](https://cert-manager.io). If it is missing, press **Install cert-manager** and confirm your password. That takes a minute or two. Where self-update is turned off, the page shows the command to run instead.
+
+## Security
+
+Three platform-wide settings, all off or inert by default.
+
+**Pod hardening** is a ladder:
+
+| Profile | What it does |
+|---|---|
+| `legacy` | Nothing. What every app already runs with. |
+| `baseline` | No privilege escalation, no capabilities, default seccomp filter. Safe to turn on across an instance. |
+| `restricted` | Baseline, plus a non-root user and a read-only root filesystem. Best set per app. |
+
+The default is `legacy` and it sets nothing at all. Anything else would change the behaviour of workloads already running, on upgrade, across the whole instance.
+
+`baseline` is the one meant to be turned on broadly — it is the set of restrictions almost no image notices. `restricted` adds the two that break real images, so an app that writes anywhere other than `/tmp`, `/var/run` or a mounted volume will fail to start. Individual apps can opt back out.
+
+**Network isolation** stops environments reaching each other. It denies inbound traffic to each environment except from within that environment and from the ingress controller. Outbound traffic is untouched — a default-deny on egress breaks DNS, and every symptom afterwards points somewhere else entirely.
+
+One thing to understand before relying on it: **NetworkPolicy is enforced by your cluster's network plugin, not by Kubernetes.** A cluster running a plugin that does not implement it accepts every policy, lists them back, and filters nothing. Vesta inspects your cluster and reports what it found, keeping *not enforced* distinct from *could not tell*. Read that line before assuming your environments are separated.
+
+**Default secret scope** is what new registry credentials get when they do not name one. It applies to new secrets only and never reclassifies an existing one.
+
+## Cost
+
+The prices used on [project cost pages](/docs/ui-projects#cost). Give your node's monthly price rather than per-unit rates where you can — "what does this machine cost" is a question you can answer, and "what is a vCPU-hour worth" is not.
+
+## Audit Log
+
+A record of who did what: deployments, configuration changes, secret changes and settings changes. Filter it by action.
+
+## Webhooks
+
+Every webhook a git server has sent, including those that were refused or ignored. Look here first when a push does not deploy. The newest 5,000 from the last 30 days are kept.
+
+| Status | Meaning |
+|---|---|
+| processed | The push was read. If no apps are listed, nothing matched: check the repository, branch and auto-deploy settings |
+| ignored | Not a push, or from a provider Vesta does not support |
+| failed | Refused, often because the secret does not match |
+
+## Backup
+
+Save the whole installation to one encrypted file, and restore it in another cluster. Use it to move, or to recover if the cluster is lost.
+
+**To back up**, enter a passphrase of at least 12 characters and press **Download backup**. Store the file outside the cluster, and the passphrase somewhere else. Nobody can open the file without it, and it cannot be recovered.
+
+**To restore in a new cluster:**
+
+1. [Install Vesta](/docs/getting-started) and create an administrator.
+2. Install cert-manager first if you use SSL providers, from **Settings → SSL Certificates**.
+3. Go to **Settings → Backup**, choose the file and enter the passphrase.
+4. Press **Check backup** to see what would be added, then **Restore**.
+5. Load the data for your databases and volumes.
+6. Press **Start restored apps**, then point your DNS at the new cluster.
+
+Nothing that already exists is changed, so you can restore again after fixing a problem. Apps come back stopped, with their cron jobs held, unless you tick **Start apps straight away**. Leave that off while the old cluster is still running, or both will do the same work.
+
+| In the backup | Not in the backup |
+|---|---|
+| Projects, environments, apps and their rollback history | **Data in add-ons and volumes**. Back that up separately |
+| Environment variables, secrets, registry credentials, add-on passwords | Container images |
+| TLS certificates, and SSL providers made in Vesta | SSL providers made outside Vesta |
+| Middlewares, log drains, git connections and config sources | Your domain and database settings |
+| Users, passwords, second factors, teams, roles and API keys | Audit log, and build, notification and cost history |
+| Notification channels, alert rules and pending scheduled deploys | |
+
+If someone in the backup already has an account here, by email or username, that account and its password stay as they are. Their projects, teams and API keys are attached to it.
+
+API keys keep working, so CI needs no change if Vesta keeps its domain. Passkeys also need the same domain.
+
+For regular backups, run [`vesta backup create`](/docs/cli) on a schedule.
+
+## System
+
+The running version of each component, update checks, and upgrading Vesta itself. Turn automatic checks off on a cluster without internet access.
+
+### Database
+
+The PostgreSQL database Vesta keeps users, settings and history in. The installer sets up a
+small one inside the cluster. To move to another, such as a managed one:
+
+1. Create an empty PostgreSQL 13 or newer database, and a user that owns it. The cluster must
+   be able to reach it.
+2. Enter its address, `postgres://user:password@host:5432/vesta?sslmode=require`, and press
+   **Check connection**. Percent-encode special characters in the password.
+3. Press **Copy and switch** and confirm it is you.
+
+Vesta copies everything and restarts on the new database, usually in under a minute. Apps keep
+running and image deploys through the API still work. Vesta refuses all other changes until it
+is done, including git webhooks, so redeliver any push that arrives in that minute. If Vesta
+cannot start on the new database, it goes back to the old one.
+
+The old database stays as it was, but no longer receives anything new. If Vesta loses the new
+database later and you want the old one back, remove the setting:
+
+```bash
+kubectl delete secret vesta-database -n vesta-system
+kubectl rollout restart deployment/vesta-api -n vesta-system
+```
+
+This setting wins over `VESTA_DATABASE_URL` and the Helm values, and upgrades keep it. Do not
+roll Vesta back to a version without this screen afterwards: it would use the old database.

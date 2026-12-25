@@ -1,6 +1,7 @@
 ---
 title: "Quick Start"
-description: "Get Vesta running on your Kubernetes cluster in under 5 minutes."
+seoTitle: "Install Vesta on Kubernetes"
+description: "Install Vesta on your Kubernetes cluster with one command, create the first account, set up HTTPS and deploy your first app."
 order: 1
 section: "Getting Started"
 ---
@@ -32,6 +33,9 @@ VESTA_DATABASE_URL="postgres://user:pass@db-host:5432/vesta?sslmode=disable" \
   sh -c "$(curl -fsSL https://getvesta.sh/install.sh)"
 ```
 
+You can also start with the bundled one and [move later](/docs/ui-settings#database) from
+the dashboard.
+
 Other variables: `VESTA_VERSION`, `VESTA_NAMESPACE`, `VESTA_RELEASE`, `VESTA_INGRESS_CLASS`,
 and `VESTA_DRY_RUN=1` to print the Helm command without running it.
 
@@ -60,7 +64,8 @@ CRDs are applied by the chart — there is nothing to `kubectl apply` by hand, o
 on upgrade.
 
 Set `config.ingressClassName` to match your ingress controller. Leaving it empty produces
-app ingresses with no class, which no controller claims, and every app URL returns 404.
+app ingresses with no class unless your cluster has a default one, and then every app URL
+returns 404. You can also change it later under **Settings → Platform**.
 
 ## 2. Open the dashboard
 
@@ -70,9 +75,14 @@ kubectl port-forward -n vesta-system svc/vesta-ui 8080:80
 
 Then visit `http://localhost:8080/setup` to create the first admin account.
 
-To serve it on a real hostname, set that under **Settings → SSL Certificates** once you are
-in, or pass `--set ui.ingress.enabled=true --set ui.ingress.host=vesta.example.com` at
-install time.
+The rest is done in the dashboard. To serve it on a real hostname:
+
+1. Go to **Settings → SSL Certificates**. If cert-manager is missing, press **Install cert-manager**.
+2. Press **Add provider** to add a certificate issuer such as Let's Encrypt, and make it the default.
+3. Point your hostname at the address shown under **Dashboard Domain**, enter it there and save.
+
+Then set the domain your apps use under **Settings → Platform**, and
+[the mail server](/docs/ui-settings#notifications) for invites and password resets.
 
 ## 3. Upgrading
 
@@ -89,7 +99,12 @@ and whether a newer release exists.
 
 ## 4. Deploy your first app
 
-Create a project and an app in the web UI (or via the API), then ship it.
+Create a project and an app in the web UI (or via the API). A new app is created stopped, so
+add the secrets and databases it needs, then press **Start**. See [apps](/docs/ui-apps) for
+the full walkthrough.
+
+You can also ship from the command line. Deploying sets the image of a stopped app without
+starting it.
 
 Build straight from a git branch:
 
@@ -114,6 +129,7 @@ curl -X POST https://<api-host>/api/v1/apps/my-app/deploy \
 
 ## Next steps
 
+- [Web UI](/docs/ui) — Projects, apps, email, git connections and roles
 - [Configuration](/docs/configuration) — Customize Vesta with Helm values
 - [Architecture](/docs/architecture) — Understand how the components work together
 - [CLI Reference](/docs/cli) — Full list of CLI commands

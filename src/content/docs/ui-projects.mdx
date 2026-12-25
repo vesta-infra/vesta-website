@@ -1,0 +1,187 @@
+---
+title: "Projects"
+seoTitle: "Projects, environments and add-ons"
+description: "Group apps into projects and environments in Vesta, and add databases, notifications, quotas, cost tracking and members."
+order: 4
+section: "Web UI"
+---
+
+# Projects
+
+A **project** groups related apps. An **environment** is a place its apps are deployed to, such as `staging` or `production`. Each environment gets its own Kubernetes namespace, named `{project}-{environment}`.
+
+![A project page listing its environments and apps](../../assets/screens/project.png)
+
+## Create a project
+
+1. Open **Projects** and press **New project**.
+2. On the project page, press **Add Environment** for each place you deploy to.
+3. Press **Create App** to add your [first app](/docs/ui-apps#create-an-app).
+
+## Environments
+
+Each environment has these settings:
+
+- **Branch** — the git branch that deploys here.
+- **Auto-deploy** — deploy when that branch is pushed.
+- **Require approval** — ask whoever deploys from the UI to type the app's name first. Environments named `prod` or `production` always do this. It does not hold back auto-deploys or the API, so turn auto-deploy off if a person should decide each release.
+
+**Clone** copies an environment, with the settings of every app in it, under a new name. Hostnames and certificates are not copied, because two environments cannot answer on the same one. Apps that are already running start in the new environment straight away.
+
+## Members
+
+Give someone a role on this project, or on one of its environments, so they can deploy to staging without touching production. Until **Enforce memberships** is turned on under [Settings → Roles](/docs/ui-settings#roles), memberships are only recorded.
+
+## Add-ons
+
+Managed datastores — PostgreSQL, MySQL, Redis and MongoDB — that run inside your cluster as StatefulSets and are reconciled by Vesta.
+
+Creating one generates a password and publishes a connection string into a Secret your apps can bind. The password is generated once and never rotated on its own: changing it on a reconcile would leave every already-running pod holding the old one, which surfaces as intermittent authentication failures rather than as anything naming a cause.
+
+Deleting an add-on **retains its volume by default**. Losing a database to a UI click is not a recoverable mistake, so removing the data is a separate, deliberate choice.
+
+## Config from git
+
+Keep the settings of a project's apps as YAML files in a git repository, and let Vesta apply them. Everything else in Vesta keeps working as before: an app that no file describes is not touched, and in one that is, only the settings the file mentions are managed.
+
+1. Press **Download apps as YAML** and commit the file to a repository, in a folder of its own.
+2. Press **+ Add a repository** and choose the repository, branch and folder. Repositories come from the git connections under Settings → Integrations.
+3. Look at what would change, then press **Sync**.
+
+A file holds one or more apps:
+
+```yaml
+apiVersion: kubernetes.getvesta.sh/v1alpha1
+kind: VestaApp
+metadata:
+  name: api
+spec:
+  image:
+    repository: ghcr.io/acme/api
+  runtime:
+    port: 8080
+    env:
+      - name: LOG_LEVEL
+        value: info
+  environments:
+    - name: staging
+      replicas: 1
+    - name: production
+      replicas: 3
+```
+
+These are the same resources Vesta keeps in the cluster. Vesta adds the project itself.
+
+### What a sync changes
+
+- **Image tags are yours unless git sets one.** Leave `tag` out, as the download does, and deploys from the UI, the API or CI keep choosing the version. If git sets a tag, each sync puts that one back.
+- **A setting you add in Vesta stays**, as long as git does not mention it. That includes extra environment variables, volumes and cron jobs.
+- **A setting you remove from git is removed from the app.** Deleting an environment's entry takes the app out of that environment. Leaving out the whole `environments` list only stops git from managing it.
+- **All or nothing.** Every app is tried on the cluster first. A misspelt field or a value that is not allowed stops the sync, and the message names the app and the field.
+- **A new app starts stopped**, like any other. Set `desiredState: running` to have it start by itself.
+
+### Automatic sync
+
+Without it, Vesta shows the differences and waits for you. With **Sync automatically**, an app is applied when its description in git changes. A setting changed in Vesta is shown as **Differs from git** but not undone, until you press **Sync** or that app changes in git.
+
+Vesta looks for new commits every 3 minutes. Pushes from a repository whose webhook points at Vesta are picked up at once. If a sync fails by itself, channels subscribed to **Git Config Sync Failed** get a message, once per problem.
+
+### Removing apps
+
+An app removed from git keeps running and is no longer synced. Turn on **Delete an app when it is removed from git** to delete it instead. A folder with no apps in it at all is treated as a mistake, and deletes nothing.
+
+**Remove** stops syncing from a repository and leaves its apps as they are.
+
+### Limits
+
+- Only apps can be described. Projects, environments, add-ons and secrets are set up in Vesta. Never commit a secret: create it in Vesta and name it under `runtime.secrets`.
+- Plain environment variables are in the downloaded file with their values, so read it before committing.
+- An app can be synced from one repository at a time. Pointing a source at another branch or folder means removing it and adding it again.
+- The connection needs read access to the repository's contents. For GitLab that is a token with `read_api`.
+
+## Notifications
+
+Send a message when something happens to the project's apps. Press **+ Add** under **Notifications** and choose where it goes:
+
+| Channel | What you need |
+|---|---|
+| Slack, Discord, Google Chat | An incoming webhook URL |
+| Webhook | A URL, and optionally a secret used to sign each request (`X-Vesta-Signature`, HMAC-SHA256) |
+| Email | A mail server, and the addresses to send to |
+
+Pick the events to send, then use the test button on the channel to check it. **Show history** lists what was sent and what failed.
+
+**Deploy Failed** is sent when a new version does not come up: its image cannot be pulled, it keeps crashing, or it is not ready within 10 minutes. The message says which. It covers every way of deploying, and each version is reported once. An app that deployed well and breaks later sends **App Unhealthy** instead.
+
+A build that fails sends **Build Failed**, so select both if Vesta builds your images.
+
+### App health and certificates
+
+These need no rules. Select the events on a channel and Vesta watches every app in the project.
+
+| Event | Sent when |
+|---|---|
+| **App Unhealthy** | An app has had no ready pods for 2 minutes because of an error such as a crash loop, or has had too few ready pods for 5 minutes. That includes failing its health check |
+| **App Recovered** | An unhealthy app, or one whose deploy failed and took it down, has been healthy for 2 minutes |
+| **Certificate Expiring** | A TLS certificate should have been renewed but was not: at 14, 7, 3 and 1 days left, and once it has expired |
+| **Certificate Failed** | A certificate could not be issued, or does not cover the app's domain, for 15 minutes; or is still being waited for after an hour, usually because DNS does not point to the cluster yet |
+| **Certificate Recovered** | A certificate reported by one of the above is in order again |
+
+Each problem is reported once, and the message says what is wrong. Apps that are stopped or asleep are not reported as unhealthy. Health is checked every 30 seconds and certificates every 10 minutes.
+
+Vesta judges an app by its pods. Give the app a readiness health check, or one that is running but not answering will look healthy.
+
+Not covered: add-ons, Vesta's own domain, and certificates handled by your ingress controller or a proxy such as Cloudflare rather than by Vesta.
+
+Channels with a selection of events made before this feature do not have these, so add them under the channel's **Events**. A channel set to all events gets them automatically.
+
+Password resets and invites are separate: an administrator sets those up once for the whole instance under [Settings → Notifications](/docs/ui-settings#notifications).
+
+## Alert rules
+
+Get told when an app crosses a limit you set. Press **+ Add Rule**, then choose a metric, a threshold, and how long it must last.
+
+| Metric | What it measures | Needs |
+|---|---|---|
+| CPU, memory | Usage as a percentage of the app's limit, or of its request if it has no limit | metrics-server |
+| Pod restarts | Restarts of the pods running now. A new deploy starts again from zero | |
+| Ready replicas | Pods ready to serve | |
+| HTTP error rate | Share of requests answered with a 4xx or 5xx over 5 minutes | Prometheus, with Traefik or NGINX metrics |
+
+A rule covers one app or all of them, and each environment separately. Rules are checked every 30 seconds. You get one message when a rule fires and one when it recovers. Apps that are stopped or asleep are skipped.
+
+To receive alerts, a notification channel needs **Alert Fired** selected, and **Alert Resolved** for recoveries. Channels created before this feature do not have them, so add them under the channel's **Events**. The page warns you if nothing is listening.
+
+If a rule cannot be checked, for example because metrics-server is missing, the reason is shown under it.
+
+## Cost
+
+Cost is reserved resources priced against a rate card. It is an estimate, and the page says so: there is no billing API to ask, and Kubernetes has no notion of a price.
+
+Two figures are shown and kept deliberately apart — what was **measured** over the window you picked, and what a **month** would cost if nothing changed. They answer different questions, and presenting an extrapolation as a measurement is how a cost page loses trust.
+
+The basis is what workloads *reserve*, not what they use: a 500m request occupies 500m of a node whether or not it is consumed, and that is what you are paying for. Usage is reported beside it as an efficiency figure, because the gap is the actionable number — an app on a large size using five per cent of it is the finding worth surfacing, and it is invisible if only the bill is shown.
+
+A sleeping app costs nothing for the time it was asleep. Storage still costs, because a volume that exists is a volume being paid for.
+
+Until an administrator sets your cluster's real prices under **Settings → Cost**, the figures use a documented default derived from one commodity node and are labelled *estimated*.
+
+## Quotas
+
+A ceiling per environment on CPU, memory, storage and pod count.
+
+The important thing about a quota is *when* it takes effect. Kubernetes never applies one retroactively — pods that already exist keep running, and the quota refuses the **next** admission. A quota set too low is completely silent until somebody deploys, and then it fails in the middle of their rollout and looks like a platform fault.
+
+So Vesta works out what an environment has already committed on every pass, whether or not enforcement is on, and shows it next to the quota you are setting. **Committed** counts each app's autoscaling maximum, not its current replica count: a quota that fits today's replicas but not tomorrow's does not fail when you set it, it fails when the autoscaler tries to scale.
+
+If a quota is below what is already committed, the page says so and it is not enforced. Setting one there is allowed — lowering a quota deliberately and then scaling down to fit is reasonable — but it is never a surprise.
+
+Leave **enforce** off to record and report the numbers without refusing anything. That is the way to find out what an environment actually needs before constraining it.
+
+## Move a project to another instance
+
+A project can be moved between Vesta instances with its apps, configuration and secrets.
+
+1. On the **target** instance, copy the public key from **Settings → General → Instance Identity**.
+2. On the project you are moving, paste it under **Transfer** and press **Export Bundle**. Only the target instance can open the bundle.
+3. On the target, open **Projects** and press **Import from another instance**.

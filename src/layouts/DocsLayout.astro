@@ -4,9 +4,11 @@ import BaseLayout from './BaseLayout.astro';
 interface Props {
   title?: string;
   description?: string;
+  schema?: Record<string, unknown>[];
+  markdown?: string;
 }
 
-const { title, description } = Astro.props;
+const { title, description, schema, markdown } = Astro.props;
 
 const docsNav = [
   {
@@ -23,9 +25,18 @@ const docsNav = [
     ],
   },
   {
+    section: 'Web UI',
+    items: [
+      { label: 'Overview', slug: 'ui' },
+      { label: 'Projects', slug: 'ui-projects' },
+      { label: 'Apps', slug: 'ui-apps' },
+      { label: 'Secrets & templates', slug: 'ui-platform' },
+      { label: 'Settings', slug: 'ui-settings' },
+    ],
+  },
+  {
     section: 'Reference',
     items: [
-      { label: 'Web UI', slug: 'ui' },
       { label: 'CLI', slug: 'cli' },
       { label: 'API', slug: 'api' },
       { label: 'MCP server', slug: 'mcp' },
@@ -42,7 +53,7 @@ const docsNav = [
 const currentPath = Astro.url.pathname.replace(/\/$/, '');
 ---
 
-<BaseLayout title={title} description={description}>
+<BaseLayout title={title} description={description} schema={schema} markdown={markdown}>
   <div class="pt-14">
     <div class="container-site py-10 lg:py-14">
       <!-- Mobile docs nav -->

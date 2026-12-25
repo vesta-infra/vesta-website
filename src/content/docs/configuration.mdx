@@ -1,6 +1,7 @@
 ---
 title: "Configuration"
-description: "Helm chart configuration reference for Vesta."
+seoTitle: "Configuration and Helm values"
+description: "Every Helm value for Vesta, plus the platform settings for security, quotas, certificates and app defaults, with examples."
 order: 2
 section: "Getting Started"
 ---
@@ -20,12 +21,30 @@ Vesta is configured through Helm values. Below is the full reference for all con
 | `api.database.url` | Inline database URL (if not using a secret) | `""` |
 | `api.ingress.enabled` | Enable API ingress | `false` |
 | `api.ingress.host` | API ingress hostname | `kubernetes.getvesta.sh` |
+| `clusterAccess.enabled` | Turn on the [Cluster page](/docs/ui-platform#cluster). Creates a cluster-admin service account | `false` |
+| `clusterAccess.terminalImage` | Image for its kubectl terminal | `alpine/k8s:1.33.4` |
 | `config.domain` | Default domain for app ingresses | `apps.getvesta.sh` |
 | `config.clusterIssuer` | cert-manager ClusterIssuer for TLS | `letsencrypt-prod` |
 | `config.ingressClassName` | Ingress class to use | `""` |
 | `ui.enabled` | Deploy the web UI | `true` |
 | `ui.ingress.enabled` | Enable UI ingress | `false` |
 | `ui.ingress.host` | UI ingress hostname | `ui.getvesta.sh` |
+
+### Settings changed in the dashboard
+
+These can also be changed under **Settings**, and an upgrade then keeps the dashboard's value
+instead of the Helm one: `config.domain`, `config.domainTemplate`, `config.clusterIssuer`,
+`config.ingressClassName`, `config.podSizeList`, `config.cost`,
+`config.registry.globalImagePullSecrets` and the `ui.ingress` hostname, issuer and class.
+
+Vesta lists them in the `kubernetes.getvesta.sh/set-in-ui` annotation, on the `VestaConfig` or
+on the dashboard's `Ingress`. Remove the annotation to go back to your Helm values.
+
+The [database](/docs/ui-settings#database) can be changed there too. That choice is kept in the
+`vesta-database` Secret, which wins over `api.database` and `postgres`, with Argo CD as well.
+
+Argo CD renders charts without access to the cluster, so it cannot see the annotation and puts
+the Helm values back. If you deploy Vesta with it, set these in your values.
 
 ## Platform configuration
 
