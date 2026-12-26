@@ -142,7 +142,9 @@ A clone refers to the same volumes as the original. In the same project it would
 
 ## Sleep and scale to zero
 
-An app can scale to zero when idle and wake again on its first request. On the overview tab, **Sleep Mode** shows whether the app is asleep, and why it is or is not — an app that will not sleep tells you whether it is busy, whether Prometheus is missing, or whether auto-sleep is simply off.
+Press **Sleep** at the top of a running app to scale it to zero in every environment, and **Wake up** to bring it back. Its scale-to-zero settings stay as they were.
+
+An app can also sleep by itself when idle, and wake on its first request. Turn these on under **Edit**, **Scale to zero**. On the overview tab, **Sleep Mode** shows whether the app is asleep, and why it is or is not — an app that will not sleep tells you whether it is busy, whether Prometheus is missing, or whether auto-sleep is simply off.
 
 Health checks do not wake a sleeping app. `/healthz`, `/health`, `/readyz`, `/livez`, `/healthcheck`, `/-/healthy` and `/-/ready` are answered by Vesta while the app is down, so an uptime monitor does not hold it awake forever. `/status` and `/ping` are deliberately not on that list, because both are real application endpoints often enough that answering them for you would be worse than the problem being solved. Add them per app if your monitor uses one — note that setting the list replaces the defaults rather than adding to them.
 
