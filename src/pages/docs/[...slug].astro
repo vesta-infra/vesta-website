@@ -12,8 +12,26 @@ export async function getStaticPaths() {
 
 const { entry } = Astro.props;
 const { Content } = await entry.render();
+const site = Astro.site!.origin;
+const url = `${site}/docs/${entry.slug}`;
+const schema = [
+  {
+    '@type': 'TechArticle',
+    headline: entry.data.title,
+    description: entry.data.description,
+    mainEntityOfPage: url,
+    publisher: { '@id': `${site}/#organization` },
+  },
+  {
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Docs', item: `${site}/docs/getting-started` },
+      { '@type': 'ListItem', position: 2, name: entry.data.title, item: url },
+    ],
+  },
+];
 ---
 
-<DocsLayout title={`${entry.data.title} — Vesta Docs`} description={entry.data.description}>
+<DocsLayout title={`${entry.data.seoTitle ?? entry.data.title} — Vesta Docs`} description={entry.data.description} schema={schema} markdown={`/docs/${entry.slug}.md`}>
   <Content />
 </DocsLayout>

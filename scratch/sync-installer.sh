@@ -9,7 +9,14 @@ set -eu
 SRC="${1:-../vesta-kubernetes/install-vesta.sh}"
 [ -f "$SRC" ] || { echo "not found: $SRC" >&2; exit 1; }
 
-sed 's|curl -fsSL https://raw.githubusercontent.com/vesta-infra/vesta-kubernetes/develop/install-vesta.sh | sh|curl -fsSL https://getvesta.sh/install.sh | sh|' "$SRC" > public/install.sh
+# Written to a temporary file first: a failure half way must not leave an empty installer.
+TMP="$(mktemp)"
+trap 'rm -f "$TMP"' EXIT
+sed -e 's#https://raw.githubusercontent.com/vesta-infra/vesta-kubernetes/develop/install-vesta.sh#https://getvesta.sh/install.sh#' \
+    -e 's#^\# This is the platform installer. For the Vesta CLI, see install.sh alongside it.$#\# This is the platform installer. For the Vesta CLI, see\
+\# https://raw.githubusercontent.com/vesta-infra/vesta-kubernetes/develop/install.sh#' "$SRC" > "$TMP"
+[ -s "$TMP" ]
+sh -n "$TMP"
+cat "$TMP" > public/install.sh
 chmod +x public/install.sh
-sh -n public/install.sh
 echo "public/install.sh updated from $SRC"

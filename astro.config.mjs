@@ -12,6 +12,11 @@ export default defineConfig({
   integrations: [
     tailwind(),
     mdx(),
-    sitemap(),
+    sitemap({
+      // Only forwards to the quick start.
+      filter: (page) => page !== 'https://getvesta.sh/docs/',
+      // As in the canonical links.
+      serialize: (item) => ({ ...item, url: item.url.replace(/([^/])\/$/, '$1') }),
+    }),
   ],
 });

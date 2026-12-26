@@ -1,6 +1,7 @@
 ---
 title: "API Reference"
-description: "REST API endpoints for the Vesta API server."
+seoTitle: "REST API reference"
+description: "Deploy apps, trigger builds and manage projects, secrets and settings through the Vesta REST API. Includes authentication and token scopes."
 order: 6
 section: "Reference"
 ---
@@ -62,7 +63,7 @@ afterwards.
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/apps` | List all apps |
-| `POST` | `/projects/:projectId/apps` | Create an app |
+| `POST` | `/projects/:projectId/apps` | Create an app, stopped unless the body has `"start": true` |
 | `GET` | `/projects/:projectId/apps` | List apps in a project |
 | `GET` | `/apps/:appId` | Get app details |
 | `PUT` | `/apps/:appId` | Update an app |
@@ -78,7 +79,7 @@ afterwards.
 | `POST` | `/apps/:appId/rollback` | Roll back to a previous version |
 | `GET` | `/apps/:appId/deployments` | List deployments |
 | `POST` | `/apps/:appId/restart` | Restart pods |
-| `POST` | `/apps/:appId/scale` | Scale replicas |
+| `POST` | `/apps/:appId/scale` | Set the replica count of one environment |
 | `POST` | `/apps/:appId/stop` · `/start` | Stop or start an app |
 | `POST` | `/apps/:appId/sleep` · `/wake` | Sleep or wake an app |
 | `GET` | `/projects/:projectId/scheduled-deployments` | List scheduled deployments |
@@ -126,10 +127,15 @@ To deploy from git instead of a pre-built tag, send `type: "git"` with a `git` r
 | `GET` | `/apps/:appId/envs/:env/secrets` | List secret keys (values hidden) |
 | `POST` | `/apps/:appId/envs/:env/secrets` | Set a secret |
 | `GET` | `/apps/:appId/envs/:env/secrets/reveal` | Reveal secret values |
-| `GET` | `/secrets` | List all secrets (metadata) |
-| `PUT` · `DELETE` | `/secrets/:secretId` | Update or delete a secret |
+| `GET` | `/secrets` | List the secrets you have access to (metadata) |
+| `PUT` · `DELETE` | `/secrets/:secretId` | Update or delete a secret. Add `?namespace=` when several environments have one of this name |
 | `GET` · `POST` | `/secrets/registry` | Manage registry (image pull) secrets |
-| `GET` · `POST` | `/projects/:projectId/shared-secrets` | Project-scoped shared secrets |
+| `GET` · `POST` | `/projects/:projectId/shared-secrets` | Project-scoped shared secrets. Send `data`, or `external` with `store`, `path` and optional `keys` to read the values from a secret store |
+| `POST` | `/projects/:projectId/shared-secrets/:name/sync` | Read a shared secret's values from its store now |
+| `GET` | `/projects/:projectId/secret-stores` | The secret stores a project may use |
+| `GET` · `POST` | `/settings/secret-stores` | List or connect Vault and OpenBao servers. Admin only |
+| `PUT` · `DELETE` | `/settings/secret-stores/:name` | Change or remove a store |
+| `POST` | `/settings/secret-stores/:name/check` | Try signing in to the store again now |
 | `POST` · `DELETE` | `/apps/:appId/shared-secrets` | Bind or unbind a shared secret |
 
 ## Observability & operations
@@ -142,12 +148,15 @@ To deploy from git instead of a pre-built tag, send `type: "git"` with a `git` r
 | `GET` | `/apps/:appId/metrics` | CPU/memory metrics |
 | `GET` | `/apps/:appId/metrics/prometheus` | Prometheus metrics for the app |
 | `GET` | `/apps/:appId/diagnostics` | Why an app is unhealthy |
+| `GET` | `/apps/:appId/certificates` | TLS certificate status per environment: issued, expiry, or why not |
 | `GET` | `/apps/:appId/files` · `/files/read` | Browse and read files in a pod |
 | `POST` | `/apps/:appId/files/write` | Write a file in a pod |
 | `GET` | `/apps/:appId/cronjobs/status` | CronJob statuses |
 | `POST` | `/apps/:appId/cronjobs/:name/trigger` | Trigger a CronJob now |
-| `GET` · `PUT` | `/apps/:appId/rate-limits` | Ingress rate limits |
+| `GET` · `PUT` | `/apps/:appId/rate-limits` | Rate limits on Traefik or NGINX, and whether they are `enforced` |
 | `GET` | `/health/dashboard` | Cluster-wide health dashboard |
+
+WebSocket endpoints accept the usual `Authorization` header. Browsers can't set one, so offer two subprotocols instead: `vesta` and `vesta.token.<token>`. `?token=` in the URL still works, but proxies in front of Vesta may write it to their logs.
 
 ## Notifications & alerts
 
@@ -157,7 +166,7 @@ To deploy from git instead of a pre-built tag, send `type: "git"` with a `git` r
 | `PUT` · `DELETE` | `/projects/:projectId/notifications/:channelId` | Update or delete a channel |
 | `POST` | `/projects/:projectId/notifications/:channelId/test` | Send a test notification |
 | `GET` | `/projects/:projectId/notifications/history` | Delivery history |
-| `GET` · `POST` | `/projects/:projectId/alerts` | Manage alert rules |
+| `GET` · `POST` | `/projects/:projectId/alerts` | Manage alert rules. Listing shows where each is `firing`, or the `problem` that stops it being checked |
 | `PUT` · `DELETE` | `/projects/:projectId/alerts/:ruleId` | Update or delete an alert rule |
 
 ## Add-ons
@@ -169,6 +178,18 @@ To deploy from git instead of a pre-built tag, send `type: "git"` with a `git` r
 | `GET` | `/projects/:projectId/addons/:name/credentials` | Connection details for an add-on |
 | `POST` | `/apps/:appId/addons` | Bind an add-on's credentials into an app |
 | `DELETE` | `/apps/:appId/addons/:name` | Remove a binding |
+
+## Config from git
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` · `POST` | `/projects/:projectId/config-sources` | List the repositories a project syncs from, with each app's differences, or add one |
+| `PUT` · `DELETE` | `/projects/:projectId/config-sources/:sourceId` | Change `autoSync` and `prune`, or stop syncing. The apps stay |
+| `POST` | `/projects/:projectId/config-sources/:sourceId/check` | Read git now, without applying anything |
+| `POST` | `/projects/:projectId/config-sources/:sourceId/sync` | Make the apps match git. Send `commit` to refuse the sync if git has moved past the one you reviewed |
+| `GET` | `/projects/:projectId/config-export` | The project's apps as YAML, or one with `?app=` |
+
+A problem with what is in git is not a failed request: `check` and `sync` answer `200` with `status: "error"` and the reason in `error`.
 
 ## Cost & quotas
 
@@ -216,8 +237,26 @@ is absent from the listing and returns `404` rather than `403` when addressed di
 |--------|------|-------------|
 | `GET` | `/settings/security` | Pod hardening profile, network isolation, default secret scope |
 | `PUT` | `/settings/security` | Set the platform security posture (admin) |
+| `GET` · `PUT` | `/settings/platform` | App domain, hostname pattern, ingress class, shared registry credentials, sizes. Only the fields sent are changed (admin) |
+| `GET` · `PUT` | `/settings/network` | Public address, trusted proxies, allowed origins (admin) |
+| `GET` | `/settings/database` | The database Vesta uses, and the state of a move (admin) |
+| `POST` | `/settings/database/check` | Look at another database without changing it, `{"url": "postgres://..."}` (admin) |
+| `POST` | `/settings/database` | Move to it: `url`, and `useExisting` to use data it already holds instead of copying. Also needs a fresh confirmation, see below (admin) |
+| `GET` · `PUT` | `/settings/ui-domain` | The dashboard's own hostname and certificate (admin) |
 | `GET` · `PUT` | `/settings/rbac` | Per-project role enforcement |
+| `GET` · `PUT` · `DELETE` | `/settings/notifications/email` | Mail server for password resets and invites (admin) |
+| `POST` | `/settings/notifications/email/test` | Send a test email, `{"to": "you@example.com"}` (admin) |
+| `POST` | `/settings/backup` | Return the whole installation as an encrypted file, `{"passphrase": "..."}` (admin) |
+| `POST` | `/settings/backup/restore` | Add a backup's contents: `passphrase`, `backup` (the file's JSON), and optionally `preview` and `startApps` (admin) |
+| `GET` | `/settings/backup` | Restored apps waiting to be started (admin) |
+| `POST` | `/settings/backup/start-apps` | Start them (admin) |
 | `GET` | `/users/me/permissions` | What the caller may do, per project and environment |
+
+To confirm a database move, send your password to `POST /auth/reauth/password` as
+`{"password": "..."}`, and pass the `grantId` it returns in the `X-Vesta-Reauth` header.
+
+The email settings are `host`, `port`, `username`, `from` and `password`. The password is never
+returned. Leave it out to keep the stored one, which is refused if `host` changes.
 
 `GET /settings/security` is readable by any authenticated user; writing it requires an
 administrator. Under the `restricted` profile an app runs as a non-root user with a read-only
@@ -246,3 +285,17 @@ NetworkPolicy is enforced by the cluster's network plugin rather than by Kuberne
 | `GET` | `/webhook-deliveries` | Webhook delivery log (admin) |
 | `GET` | `/templates` | App templates |
 | `POST` | `/templates/:id/deploy` | Deploy from a template |
+
+## Cluster access
+
+Only when [cluster access](/docs/ui-platform#cluster) is on, for a signed-in instance admin. API keys cannot use these. Requests that change something need the header `X-Vesta-Cluster-Unlock`, from `/cluster/unlock`.
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/cluster/access` | Whether it is on |
+| `POST` | `/cluster/unlock` | Exchange a re-authentication grant for 30 minutes of changes |
+| `GET` | `/cluster/resources` | Resource types in the cluster |
+| `GET` | `/cluster/objects` | List one type, by `group`, `version`, `resource` and `namespace` |
+| `GET` · `PUT` · `DELETE` | `/cluster/object` | One object as YAML. Secret values need `reveal=true` and an unlock |
+| `GET` | `/cluster/logs` | The end of a pod's log |
+| `POST` | `/cluster/terminal` | Start a kubectl terminal |

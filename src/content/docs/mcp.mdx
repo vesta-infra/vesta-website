@@ -1,6 +1,7 @@
 ---
 title: "MCP Server"
-description: "Let AI assistants inspect and operate Vesta through the Model Context Protocol, read-only by default."
+seoTitle: "MCP server for AI assistants"
+description: "Let AI assistants such as Claude Code inspect and operate Kubernetes apps through the Vesta MCP server, read-only by default."
 order: 8
 section: "Reference"
 ---
@@ -83,7 +84,7 @@ more than that rarely fits usefully in a model's context.
 | `deploy` | Deploys an image tag to one environment. The repository comes from the app's configuration |
 | `rollback` | Returns one environment to an earlier version from `list_deployments` |
 | `restart` | Restarts an app's pods in one environment without redeploying |
-| `scale` | Sets the app's replica count, at least 1. This applies to the app as a whole, not to one environment |
+| `scale` | Sets the app's replica count in one environment, at least 1. Refused where autoscaling is on |
 
 Without the flag, these tools are not registered at all, so the assistant never sees them.
 

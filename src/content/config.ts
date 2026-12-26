@@ -4,6 +4,8 @@ const docs = defineCollection({
   type: 'content',
   schema: z.object({
     title: z.string(),
+    /** For search results, where a short title like "Apps" says too little. */
+    seoTitle: z.string().optional(),
     description: z.string(),
     order: z.number(),
     section: z.string(),

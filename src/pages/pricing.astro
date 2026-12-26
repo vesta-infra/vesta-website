@@ -48,7 +48,7 @@ const faqs = [
   },
   {
     q: 'What do I need to run Vesta?',
-    a: 'A Kubernetes cluster (v1.27+), Helm 3, and a PostgreSQL database. Optionally, cert-manager for TLS and metrics-server for autoscaling.',
+    a: 'A Kubernetes cluster (v1.27+), and Helm 3. The installer brings a PostgreSQL database, or uses one you already have. Optionally, cert-manager for TLS and metrics-server for autoscaling.',
   },
   {
     q: 'Can I use Vesta in production?',
@@ -63,9 +63,14 @@ const faqs = [
     a: 'Not yet. Vesta is currently self-hosted only. If you\'re interested in a managed offering, reach out to us.',
   },
 ];
+
+const schema = [{
+  '@type': 'FAQPage',
+  mainEntity: faqs.map(({ q, a }) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
+}];
 ---
 
-<BaseLayout title="Pricing — Vesta" description="Vesta is free and open-source. See our pricing tiers.">
+<BaseLayout title="Pricing: free and open source — Vesta" schema={schema} description="Vesta is free and open source, with every feature included. Run it on your own Kubernetes cluster, and pay only if you want support.">
   <div class="pt-14">
     <section class="section border-b border-border-subtle">
       <div class="container-site">

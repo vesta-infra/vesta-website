@@ -64,11 +64,12 @@ const platforms = [
               {platforms.map((p) => (
                 <td class:list={['text-center px-4 h-12', p.highlight && 'bg-surface-3']}>
                   {p.checks[fi] ? (
-                    <svg class:list={['w-4 h-4 inline-block', p.highlight ? 'text-accent' : 'text-text-primary']} fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" role="img" aria-label="Yes">
+                    <><svg class:list={['w-4 h-4 inline-block', p.highlight ? 'text-accent' : 'text-text-primary']} fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
                       <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
                     </svg>
+                    <span class="sr-only">Yes</span></>
                   ) : (
-                    <span class="text-text-quaternary" role="img" aria-label="No">—</span>
+                    <><span class="text-text-quaternary" aria-hidden="true">—</span><span class="sr-only">No</span></>
                   )}
                 </td>
               ))}
