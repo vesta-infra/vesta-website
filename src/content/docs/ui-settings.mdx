@@ -154,7 +154,13 @@ The pattern applies to every environment that has an ingress but no domain of it
 - Passkeys only work on the hostname they were made on. Anyone using one as a second factor needs a backup code or an authenticator app to sign in at the new one.
 - Links in emails follow along.
 
-Below it are the certificate issuers apps can request TLS certificates from, created as cert-manager `ClusterIssuer`s. The default is used by any app that does not pick its own.
+**Dashboard Middlewares** puts middlewares, such as an IP allow list or a rate limit, in front of that hostname. Create them on the Middlewares page first.
+
+- They also apply to git webhooks and to CI calls to the API on the same hostname. Include those addresses in an allow list, or deploys stop.
+- Basic auth is not offered, because it would break signing in to Vesta.
+- Vesta asks first if an allow list may shut you out. To get back in, open the dashboard with `kubectl port-forward -n vesta-system svc/vesta-ui 8080:80` and remove it.
+
+Below that are the certificate issuers apps can request TLS certificates from, created as cert-manager `ClusterIssuer`s. The default is used by any app that does not pick its own.
 
 This needs [cert-manager](https://cert-manager.io). If it is missing, press **Install cert-manager** and confirm your password. That takes a minute or two. Where self-update is turned off, the page shows the command to run instead.
 
