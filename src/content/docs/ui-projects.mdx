@@ -178,6 +178,14 @@ If a quota is below what is already committed, the page says so and it is not en
 
 Leave **enforce** off to record and report the numbers without refusing anything. That is the way to find out what an environment actually needs before constraining it.
 
+## Security
+
+How strictly this project's app containers are limited, in place of the [platform's level](/docs/ui-settings#security). Use it when one project needs something looser or stricter than the rest.
+
+Choose **Platform default**, **Legacy**, **Baseline** or **Restricted**. Apps that follow the project restart within about a minute. An app with its own level, set on its page, keeps it.
+
+Only project owners and platform admins can change it. Changing it also needs the owner role in every environment of the project.
+
 ## Move a project to another instance
 
 A project can be moved between Vesta instances with its apps, configuration and secrets.
