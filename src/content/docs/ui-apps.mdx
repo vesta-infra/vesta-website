@@ -152,4 +152,4 @@ If your monitor polls `/` itself, it will wake the app every time. Point it at `
 
 ## Security profile
 
-Where the platform has enabled pod hardening, the overview tab shows which profile this app runs under and lets you override it. The override exists because `restricted` is not something an instance can safely turn on for everything: one image that writes to its own filesystem would otherwise force the whole instance back to the weakest profile.
+Where the platform or the project has enabled pod hardening, the overview tab shows which profile this app runs under and lets you override it. The override exists because `restricted` is not something an instance can safely turn on for everything: one image that writes to its own filesystem would otherwise force the whole instance back to the weakest profile.

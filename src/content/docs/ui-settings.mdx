@@ -173,12 +173,14 @@ Three platform-wide settings, all off or inert by default.
 | Profile | What it does |
 |---|---|
 | `legacy` | Nothing. What every app already runs with. |
-| `baseline` | No privilege escalation, no capabilities, default seccomp filter. Safe to turn on across an instance. |
+| `baseline` | No privilege escalation, only the capabilities an image needs to start, default seccomp filter. Safe to turn on across an instance. |
 | `restricted` | Baseline, plus a non-root user and a read-only root filesystem. Best set per app. |
 
 The default is `legacy` and it sets nothing at all. Anything else would change the behaviour of workloads already running, on upgrade, across the whole instance.
 
-`baseline` is the one meant to be turned on broadly — it is the set of restrictions almost no image notices. `restricted` adds the two that break real images, so an app that writes anywhere other than `/tmp`, `/var/run` or a mounted volume will fail to start. Individual apps can opt back out.
+`baseline` is the one meant to be turned on broadly — it is the set of restrictions almost no image notices. `restricted` adds the two that break real images, so an app that writes anywhere other than `/tmp`, `/var/run` or a mounted volume will fail to start. A [project](/docs/ui-projects#security) or a single app can have its own level. The closest setting wins: the app's, then the project's, then this one.
+
+Official database images such as PostgreSQL, MongoDB and Redis start as root, take ownership of their data and then switch to their own user. `baseline` allows that from the release after 0.13.2. On earlier versions they fail with `Operation not permitted`, so give them `legacy`.
 
 **Network isolation** stops environments reaching each other. It denies inbound traffic to each environment except from within that environment and from the ingress controller. Outbound traffic is untouched — a default-deny on egress breaks DNS, and every symptom afterwards points somewhere else entirely.
 

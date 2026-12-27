@@ -78,6 +78,9 @@ upgrade, so it does not change on its own. `baseline` is safe to enable across a
 `restricted` adds a non-root user and a read-only root filesystem, which break images not
 built for them, and is best set per app.
 
+A project can replace this for its own apps with `spec.securityProfile`, and so can a single
+app. The app's setting wins over the project's, and the project's over this one.
+
 Network isolation is ingress-only. A default-deny on egress breaks DNS, and the isolation
 worth having is entirely an inbound property.
 
