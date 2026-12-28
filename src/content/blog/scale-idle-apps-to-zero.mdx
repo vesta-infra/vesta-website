@@ -1,0 +1,91 @@
+---
+title: "Scale idle Kubernetes apps to zero, and wake them on the first request"
+description: "Staging sites and internal tools hold on to memory all night. Let Vesta put them to sleep when idle and start them again when someone visits."
+date: 2026-12-28
+author: "Vesta Team"
+---
+
+Most staging sites and internal tools are used for a few hours a day. Kubernetes keeps their CPU and memory reserved for all of it, whether or not anyone visits.
+
+Vesta can shut such an app down when it is idle and start it again when the next request arrives. The visitor waits a little longer for the first page, and does not see an error.
+
+This frees room on the servers you have. Your bill only goes down if you then run fewer or smaller ones.
+
+## Try it by hand first
+
+You need an app with a domain. If you have no Vesta yet, start with [one server](/blog/vesta-on-k3s).
+
+1. Open the app and choose **Edit** from the **⋮** menu.
+2. Open **Scale to zero** and turn on **Allow this app to scale to zero**.
+3. Turn on **Wake on the next request** and save.
+4. Press **Sleep** at the top of the app, and confirm.
+
+Its pods stop. Now open the app's address in your browser. The page takes a moment, then loads, and the app is running again.
+
+**Sleep stops the app in every environment.** If one app has both staging and production, both go down. Give staging its own app before you go further.
+
+## What happens to the first request
+
+While the app sleeps, a small stand-in answers at its address. It starts the app, holds the request until the app is ready, and then passes it on.
+
+It waits up to 60 seconds. If the app needs longer, the visitor gets a `503` and can try again shortly after. So how good this feels depends on how fast your app starts.
+
+Set a health check under **Edit** if the app has none. Without one, Kubernetes calls an app ready as soon as it starts, and the first request may arrive too early.
+
+## Let it sleep by itself
+
+Vesta needs to know when an app was last used. It reads that from [Prometheus](https://prometheus.io), which collects request counts from your ingress controller.
+
+**On k3s**, the built-in Traefik already publishes them. Install Prometheus, and it finds Traefik by itself:
+
+```bash
+helm install prometheus oci://ghcr.io/prometheus-community/charts/prometheus \
+  --namespace monitoring --create-namespace \
+  --set alertmanager.enabled=false \
+  --set prometheus-pushgateway.enabled=false
+```
+
+Keep the name `prometheus` and the namespace `monitoring`, because that is where Vesta looks. If yours is elsewhere, enter its address under **Settings → Platform → Prometheus address**. Auto-sleep uses that setting from version 0.15.0.
+
+**With NGINX**, turn on its metrics first. The [ingress-nginx guide](https://kubernetes.github.io/ingress-nginx/user-guide/monitoring/) shows the settings.
+
+Then, under **Edit → Scale to zero**:
+
+1. Turn on **Sleep when idle**.
+2. **Idle for** is how long the app must go without a request. It starts at 30 minutes.
+3. **Stay up at least** keeps an app up after it wakes, so it does not go straight back to sleep. It starts at 5 minutes.
+
+Open the app's address once, so there is something to count. Vesta checks every two minutes. The **Sleep Mode** box on the app's overview tab always says what it decided and why, such as `idle for 12m0s, needs 30m0s`.
+
+## When it does not know, it stays up
+
+No traffic and no information look alike, and confusing them would take down a busy app. So Vesta only puts an app to sleep when it has counted requests and the count is zero. If Prometheus is missing or has never seen the app, the app keeps running and **Sleep Mode** says so.
+
+An app with several environments sleeps only when all of them are idle. Up to version 0.14.2, one idle environment was enough, so upgrade before turning this on for such an app.
+
+## Uptime monitors
+
+A monitor that visits every minute would keep the app awake forever. While the app sleeps, Vesta answers common health check paths itself, without waking it: `/healthz`, `/health`, `/readyz`, `/livez`, `/healthcheck`, `/-/healthy` and `/-/ready`.
+
+This helps only once the app is asleep. While it is awake, a monitor's visits count as traffic like any other, on any path. To let an app sleep, make the monitor check less often than **Idle for**, or do not monitor it.
+
+To choose other paths, fill in **Paths that should not wake it**. Your list replaces the built-in one, so repeat the ones you want to keep.
+
+## When not to use it
+
+- **Public sites** where the first visitor should not wait.
+- **Queue workers and schedulers.** They work without receiving requests, so they look idle.
+- **Databases, and services other apps call inside the cluster.** Those calls do not pass through the ingress controller. They are not counted, and they do not wake the app.
+- **Apps that take close to a minute to start.**
+
+## Something not working?
+
+| What you see | What to check |
+|---|---|
+| `no Prometheus found` | The name and namespace above, or **Prometheus address**. Vesta looks again every ten minutes |
+| `no activity metric for this app` | Visit the app once. If it stays, your ingress controller's metrics are not reaching Prometheus |
+| It never sleeps | **Sleep Mode** shows the number of requests. Look for a monitor or an open browser tab |
+| It sleeps, but does not wake | Turn on **Wake on the next request**, and use the app's domain |
+| The first visit gives a `503` | The app took more than 60 seconds to start. Check its logs |
+
+More on this is in the [app documentation](/docs/ui-apps#sleep-and-scale-to-zero). To deploy to your staging app on every push, see [deploying from GitHub Actions](/blog/deploy-from-github-actions).

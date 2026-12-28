@@ -1,0 +1,145 @@
+---
+title: "Deploy to Kubernetes from GitHub Actions without a kubeconfig"
+description: "Build an image, push it and deploy it to Kubernetes from GitHub Actions. GitHub gets one narrow token instead of access to your cluster."
+date: 2026-12-28
+author: "Vesta Team"
+---
+
+The usual way to deploy to Kubernetes from GitHub Actions is to store a kubeconfig as a secret. Anyone who gets hold of it can do whatever it allows, which is often everything.
+
+With Vesta, GitHub never touches the cluster. The workflow builds an image, pushes it, and tells Vesta which tag to run. The only secret is a key that can deploy, and you can delete it at any time.
+
+## What you need
+
+- **Vesta running** at an address GitHub can reach. If you do not have it yet, [one server is enough](/blog/vesta-on-k3s). To have the job wait for the new version, you need Vesta 0.15.0 or later.
+- **A GitHub repository** with a `Dockerfile`.
+
+If your Vesta is private, use a [self-hosted runner](https://docs.github.com/en/actions/concepts/runners/self-hosted-runners) that can reach it.
+
+## 1. Create the app
+
+This guide uses GitHub's own registry, `ghcr.io`, and an app called `my-app` in the organisation `acme`.
+
+1. In your Vesta project, press **Create App** and name it `my-app`.
+2. Select the `staging` environment and choose **Deploy an existing image**.
+3. Enter `ghcr.io/acme/my-app` as the image, any tag, and the port your app listens on. The workflow sets the real tag.
+
+If your repository is private, its image is too. Add a credential for `ghcr.io` under **Secrets → Registry Credentials**, using a classic GitHub token with the `read:packages` scope. Then add it to the project under **Image Pull Secrets**.
+
+## 2. Create a key that can only deploy
+
+1. In Vesta, open **Settings → General → API Keys** and create a key.
+2. Select **deploy** and no other scope. Keys expire after 90 days unless you choose otherwise.
+3. Copy the key. It is shown once.
+4. In your GitHub repository, open **Settings → Secrets and variables → Actions** and save it as `VESTA_TOKEN`.
+
+The key acts as the person who created it, so they need a role that can deploy to that environment.
+
+## 3. Add the workflow
+
+Save this as `.github/workflows/deploy.yml`, and change the names and the address to yours:
+
+```yaml
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  staging:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v7
+        with:
+          push: true
+          tags: ghcr.io/acme/my-app:${{ github.sha }}
+
+      - uses: vesta-infra/deploy-action@v1
+        with:
+          url: https://vesta.example.com
+          token: ${{ secrets.VESTA_TOKEN }}
+          app: my-app
+          environment: staging
+          tag: ${{ github.sha }}
+```
+
+`GITHUB_TOKEN` is provided by GitHub, so there is nothing to set up for the registry.
+
+Each build is tagged with its commit. Do not deploy a moving tag such as `latest`: if the tag has not changed, Vesta has nothing to do.
+
+Push to `main`. The first run ends with a warning that nothing is running, because a new app starts out stopped. Press **Start** in Vesta. From then on, every push goes live by itself.
+
+## What a green job means
+
+The job stays open until the new version is running. If it does not start, the job fails with the reason:
+
+```text
+Error: 3f2a9c1 did not start: my-app in staging. ImagePullBackOff: ...
+```
+
+If your app has a health check, set it in Vesta under **Edit**. Kubernetes then keeps the old version serving until the new one passes, and a green job means the app is answering, not just started. Apps with a volume are the exception: they stop the old version first.
+
+## 4. Add production, with an approval
+
+Add the `production` environment to your app in Vesta, then add this second job to the workflow. It deploys the image that is already in staging, without building again:
+
+```yaml
+  production:
+    needs: staging
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: vesta-infra/deploy-action@v1
+        with:
+          url: https://vesta.example.com
+          token: ${{ secrets.VESTA_TOKEN }}
+          app: my-app
+          environment: production
+          tag: ${{ github.sha }}
+```
+
+In GitHub, open **Settings → Environments**, create `production`, turn on **Required reviewers** and choose who approves. The job now waits for one of them. On GitHub's free plan, this works in public repositories only.
+
+For more separation, store a different `VESTA_TOKEN` in GitHub's `production` environment, made by someone with access to production. The key for staging can then belong to someone who has none.
+
+## Rolling back
+
+Open the app in Vesta, find the last good version under **Deployment history** and press **Roll back**. It uses the image you already built, so nothing is rebuilt.
+
+## Something not working?
+
+| What you see | What to check |
+|---|---|
+| `Missing input: token` | The secret is missing, or the run is a pull request from a fork, which cannot read secrets |
+| `The token was not accepted` | The key expired or was deleted |
+| `This token may not deploy` | The key needs the **deploy** scope, and its owner a role that can deploy there |
+| `environment "…" not found` | Add the environment to the app, and spell it the same way |
+| `ImagePullBackOff` | The image is private and Vesta has no credential for it, or the image name in Vesta is wrong |
+| `Another deploy replaced this one` | A newer push reached the environment first, so the newer version is the one that runs |
+
+## Not using GitHub Actions?
+
+GitLab CI and anything else that can run `curl` can do the same:
+
+```bash
+curl --fail-with-body -X POST https://vesta.example.com/api/v1/apps/my-app/deploy \
+  -H "Authorization: Bearer $VESTA_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d "{\"environment\": \"staging\", \"tag\": \"$TAG\"}"
+```
+
+This succeeds once Vesta accepts the deploy. To follow it to the end, see [the API reference](/docs/api#deployments).
+
+The action's [source and full list of options](https://github.com/vesta-infra/deploy-action) are on GitHub. Next, you could [put staging to sleep when nobody uses it](/blog/scale-idle-apps-to-zero).
