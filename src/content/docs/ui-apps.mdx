@@ -134,6 +134,14 @@ Choose **Edit** from the **⋮** menu to change how the app runs:
 
 Cron jobs run on a schedule with the app's image and secrets. Disabling one keeps its history. **Stopping an app does not stop its cron jobs**; disable them separately if they should not run.
 
+## Restart an app
+
+Choose the environment at the top of the app's page and press **Restart**. Its pods are replaced with new ones on the same image and settings. Other environments are not touched.
+
+New pods start before the old ones stop, so visitors do not notice. **An app with a volume is down for a moment instead:** its old pods stop first, so that two copies of a database never use the same data. The same goes for a deploy or a settings change, and if the new version fails to start, the app stays down until you roll back or fix it.
+
+Up to version 0.14.0, apps with a volume did not do this. There, **Stop** a database, wait for its pods to go, and press **Start**.
+
 ## Clone an app
 
 **Clone** copies an app's settings under a new name. The copy starts out stopped and has no hostname of its own, unless your instance has a domain template.
