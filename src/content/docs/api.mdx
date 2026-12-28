@@ -78,6 +78,7 @@ afterwards.
 | `POST` | `/apps/:appId/deploy` | Deploy an app |
 | `POST` | `/apps/:appId/rollback` | Roll back to a previous version |
 | `GET` | `/apps/:appId/deployments` | List deployments |
+| `GET` | `/apps/:appId/deployments/:id?environment=&tag=` | Follow one deployment |
 | `POST` | `/apps/:appId/restart` | Restart pods |
 | `POST` | `/apps/:appId/scale` | Set the replica count of one environment |
 | `POST` | `/apps/:appId/stop` · `/start` | Stop or start an app |
@@ -95,6 +96,28 @@ afterwards.
   "commitSHA": "7f3c9a1"
 }
 ```
+
+The answer is `202` as soon as the deploy is accepted, before the new version runs. It includes a `statusUrl`. From version 0.15.0, `GET` that address with the same token to see how the deploy ends:
+
+```json
+{
+  "id": "deploy-my-app-production-1798000000",
+  "appId": "my-app",
+  "environment": "production",
+  "status": "failed",
+  "reason": "ImagePullBackOff: ..."
+}
+```
+
+| `status` | Meaning |
+|--------|-------------|
+| `deploying` | Still under way. Ask again in a few seconds |
+| `running` | The new version is running |
+| `failed` | It did not start; see `reason` |
+| `superseded` | The environment has since been given another tag |
+| `stopped` | The app is stopped or asleep, so nothing was started |
+
+In GitHub Actions, the [Deploy to Vesta action](/blog/deploy-from-github-actions) does this for you.
 
 To deploy from git instead of a pre-built tag, send `type: "git"` with a `git` reference:
 

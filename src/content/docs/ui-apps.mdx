@@ -134,6 +134,14 @@ Choose **Edit** from the **⋮** menu to change how the app runs:
 
 Cron jobs run on a schedule with the app's image and secrets. Disabling one keeps its history. **Stopping an app does not stop its cron jobs**; disable them separately if they should not run.
 
+## Restart an app
+
+Choose the environment at the top of the app's page and press **Restart**. Its pods are replaced with new ones on the same image and settings. Other environments are not touched.
+
+New pods start before the old ones stop, so visitors do not notice. **An app with a volume is down for a moment instead:** its old pods stop first, so that two copies of a database never use the same data. The same goes for a deploy or a settings change, and if the new version fails to start, the app stays down until you roll back or fix it.
+
+Up to version 0.14.0, apps with a volume did not do this. There, **Stop** a database, wait for its pods to go, and press **Start**.
+
 ## Clone an app
 
 **Clone** copies an app's settings under a new name. The copy starts out stopped and has no hostname of its own, unless your instance has a domain template.
@@ -146,9 +154,13 @@ Press **Sleep** at the top of a running app to scale it to zero in every environ
 
 An app can also sleep by itself when idle, and wake on its first request. Turn these on under **Edit**, **Scale to zero**. On the overview tab, **Sleep Mode** shows whether the app is asleep, and why it is or is not — an app that will not sleep tells you whether it is busy, whether Prometheus is missing, or whether auto-sleep is simply off.
 
-Health checks do not wake a sleeping app. `/healthz`, `/health`, `/readyz`, `/livez`, `/healthcheck`, `/-/healthy` and `/-/ready` are answered by Vesta while the app is down, so an uptime monitor does not hold it awake forever. `/status` and `/ping` are deliberately not on that list, because both are real application endpoints often enough that answering them for you would be worse than the problem being solved. Add them per app if your monitor uses one — note that setting the list replaces the defaults rather than adding to them.
+Sleeping covers the whole app, so it only happens when **every** environment has been idle. Up to version 0.14.2, one idle environment was enough to put them all to sleep. An environment without a request metric keeps the app up too. To let staging sleep on its own, give it its own app.
 
-If your monitor polls `/` itself, it will wake the app every time. Point it at `/healthz` instead.
+Vesta reads requests from Prometheus, with Traefik or NGINX metrics. If it does not find Prometheus by itself, set **Prometheus address** under **Settings → Platform**. See [how to set it up on k3s](/blog/scale-idle-apps-to-zero).
+
+Health checks do not wake a sleeping app. `/healthz`, `/health`, `/readyz`, `/livez`, `/healthcheck`, `/-/healthy` and `/-/ready` are answered by Vesta while the app is down. While the app is up, a monitor’s visits count as traffic on any path, so one that checks more often than **Idle for** keeps the app from going to sleep. `/status` and `/ping` are deliberately not on that list, because both are real application endpoints often enough that answering them for you would be worse than the problem being solved. Add them per app if your monitor uses one — note that setting the list replaces the defaults rather than adding to them.
+
+If your monitor polls `/` itself, it will also wake the app every time. Point it at `/healthz` instead.
 
 ## Security profile
 
