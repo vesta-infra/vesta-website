@@ -1,6 +1,6 @@
 ---
 title: "Scale idle Kubernetes apps to zero, and wake them on the first request"
-description: "Staging sites and internal tools hold on to memory all night. Let Vesta put them to sleep when idle and start them again when someone visits."
+description: "Let staging sites and internal tools sleep when idle and wake on the first request, on your own Kubernetes cluster. With a comparison to AWS Lambda and Cloud Run."
 date: 2026-12-28
 author: "Vesta Team"
 ---
@@ -31,6 +31,24 @@ While the app sleeps, a small stand-in answers at its address. It starts the app
 It waits up to 60 seconds. If the app needs longer, the visitor gets a `503` and can try again shortly after. So how good this feels depends on how fast your app starts.
 
 Set a health check under **Edit** if the app has none. Without one, Kubernetes calls an app ready as soon as it starts, and the first request may arrive too early.
+
+## How this compares with serverless
+
+If you have used AWS Lambda or Google Cloud Run, this will look familiar: nothing runs until a request arrives, and the first one waits for a cold start. The difference is in what runs, and who pays for the space.
+
+| | Vesta | AWS Lambda | Google Cloud Run |
+|---|---|---|---|
+| What you run | Any container with a web server, on your own servers | A function, or a container built for Lambda | A container with a web server, on Google's servers |
+| After a quiet period | Sleeps after the time you choose | The platform decides when to remove it | Idle copies are kept for [up to 15 minutes](https://docs.cloud.google.com/run/docs/about-instance-autoscaling) |
+| First request | Waits for a normal app start, up to 60 seconds | [Under 100 ms to over a second](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html), according to AWS | Waits for the container to start |
+| Under heavy load | Adds copies if you turn on **Autoscale**, while your servers have room | Adds copies for you, up to your account's limit | Adds copies for you, up to a limit you can change |
+| What you pay for | Your servers, asleep or not | [Requests and running time](https://aws.amazon.com/lambda/pricing/) | [Requests, and the time spent on them](https://docs.cloud.google.com/run/docs/configuring/billing-settings), by default |
+
+**Serverless suits** work that comes in bursts or varies widely, and teams that do not want to look after servers. When nothing runs, you pay little or nothing for computing.
+
+**Sleeping apps on your own cluster suit** ordinary web apps you already have, such as staging sites and internal tools. There is nothing to rewrite, and the server is already paid for, so each app that sleeps leaves room for another. While it is awake, it is a normal app: it can keep connections open and work in the background between requests.
+
+The cost is a slower first request. Lambda is built to start quickly, while your app starts the way it always has. If that wait matters, keep the app awake. Lambda and Cloud Run let you pay to do the same, with provisioned concurrency and minimum instances.
 
 ## Let it sleep by itself
 
