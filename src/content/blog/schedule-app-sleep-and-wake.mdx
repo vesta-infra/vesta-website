@@ -1,0 +1,107 @@
+---
+title: "Turn Kubernetes apps off at night with a simple cron job"
+description: "Put staging sites and internal tools to sleep in the evening and wake them before work, with two cron jobs and one curl command each."
+date: 2026-12-28
+author: "Vesta Team"
+---
+
+If your team works from seven to seven, Monday to Friday, a staging site is needed for 60 of the 168 hours in a week. For the other 108 it holds CPU and memory for nobody.
+
+When you know the hours, you do not need to measure traffic. Two cron jobs are enough: one puts the app to sleep, the other wakes it.
+
+This frees room on the servers you have. Your bill only goes down if you then run fewer or smaller ones.
+
+## A schedule, or sleep when idle?
+
+Vesta can also [put an app to sleep when nobody uses it](/blog/scale-idle-apps-to-zero). Choose by what you know:
+
+| | On a schedule | Sleep when idle |
+|---|---|---|
+| Good for | Fixed hours, such as office hours | Use that comes and goes |
+| Needs Prometheus | No | Yes |
+| First visit of the day | Fast, the app is already up | Waits while the app starts |
+| Someone is working late | The app sleeps anyway | The app stays up |
+| Works for databases and queue workers | Yes | No, they do not receive web requests |
+
+## 1. Create a key
+
+The cron jobs call Vesta's API, so they need a key.
+
+1. Open **Settings → General → API Keys** and create a key.
+2. Select **deploy** and no other scope.
+3. Choose when it expires. **The schedule stops working on that day**, so put a reminder in your calendar.
+4. Copy the key. It is shown once.
+
+The key acts as the person who created it. They need a role that can deploy to every environment of the apps you want to schedule.
+
+## 2. Create a small app to hold the jobs
+
+In Vesta, cron jobs belong to an app and run with its image and secrets. A separate app keeps the key away from your other apps, and one is enough for all your schedules.
+
+1. In your project, press **Create App** and name it `scheduler`.
+2. Select **one** environment. Its cron jobs run in every environment you select.
+3. Choose **Deploy an existing image**, with `nginx` as the image, `1.30-alpine` as the tag and `80` as the port. We only use it because it includes `curl`.
+4. On the **Secrets** tab, add a secret called `VESTA_TOKEN` with your key as its value.
+5. Press **Start**. Once it is running, choose **Stop** from the **⋮** menu.
+
+The last step looks odd, but it matters. Cron jobs wait until their app has been started once. After that they keep running while the app is stopped, so the scheduler takes up no room between jobs.
+
+Anyone who can change this app can use the key. If that is too many people, put it in a project of its own.
+
+## 3. Add the two cron jobs
+
+Open the **CronJobs** tab of `scheduler` and press **Add Cron Job**. These examples are for an app called `shop-staging`.
+
+**In the evening**, name it `shop-sleep` and set the schedule to `0 19 * * 1-5`, which is 19:00 from Monday to Friday. The command is:
+
+```bash
+curl -fsS -m 30 -X POST -H "Authorization: Bearer $VESTA_TOKEN" http://vesta-api.vesta-system/api/v1/apps/shop-staging/sleep
+```
+
+**In the morning**, name it `shop-wake` and set the schedule to `0 7 * * 1-5`. The command ends in `wake`:
+
+```bash
+curl -fsS -m 30 -X POST -H "Authorization: Bearer $VESTA_TOKEN" http://vesta-api.vesta-system/api/v1/apps/shop-staging/wake
+```
+
+Nothing wakes the app on Saturday, so it sleeps from Friday evening to Monday morning.
+
+The address is Vesta's own, inside the cluster, so this works even if your dashboard is not public. It assumes the standard install, in the `vesta-system` namespace. The `-f` makes the job fail when Vesta refuses the request, and Kubernetes then tries again.
+
+## 4. Test it now
+
+Do not wait until the evening. Point at `shop-sleep` in the list and press **Run Now**. Within a minute, `shop-staging` should show as sleeping. Then run `shop-wake` and check that the app comes back.
+
+## Check which clock it uses
+
+Vesta does not set a time zone on cron jobs, so Kubernetes uses [the clock of its control plane](https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/#time-zones). On a managed cluster that is usually UTC. On k3s it is the server's own time zone, which you can see by running `date` there.
+
+If the clock is UTC and you are in Lagos, one hour ahead, 19:00 for you is `0 18 * * 1-5`. After you change the schedule, compare **Last ran** on the **CronJobs** tab with the time you expected. It is shown in your browser's time zone.
+
+UTC does not follow daylight saving. If your country does, the schedule moves by an hour twice a year, so leave some room around your working hours.
+
+## Before you rely on it
+
+- **Sleep covers every environment of the app.** If staging and production are one app, both go down. To turn off only one, [scale that environment to zero](/blog/scale-apps-on-a-schedule#turn-off-one-environment) instead.
+- **Visitors can wake it.** With **Wake on the next request** on, a request at night starts the app, and it stays up until something puts it to sleep again. Turn it off if the app must stay down.
+- **Wake also starts an app you stopped by hand.** If you stop one for longer, press **Disable** on its cron jobs too.
+- **A sleeping app's own cron jobs keep running.** If they need the app or its database, schedule them for hours when both are up.
+- **Mind the order.** If the database sleeps too, wake it five minutes before the app, and put it to sleep five minutes after.
+
+## Something not working?
+
+Vesta records each change under **Settings → Audit Log**, as `app.slept` and `app.woken`. If there is no entry, the request did not get through.
+
+| What you see | What to check |
+|---|---|
+| The job never runs | Has `scheduler` been started once? Is the cron job enabled? |
+| It runs at the wrong hour | The clock, as above |
+| It runs, but the app does not change | The key may have expired. Also check the **deploy** scope, the role of its owner and the spelling of the app's name |
+| It worked for months, then stopped | The key expired. Create a new one and replace `VESTA_TOKEN` |
+| The app is awake at night | **Wake on the next request** is on, and a visitor, bot or monitor opened it |
+
+## Without a scheduler app
+
+There is nothing special about where the command runs. The same two lines work in the crontab of any machine that can reach Vesta. Use your dashboard's `https://` address in place of the internal one, and keep the key in a file only you can read.
+
+To keep an app running but change how many copies it has, see [scaling on a schedule](/blog/scale-apps-on-a-schedule).

@@ -1,0 +1,100 @@
+---
+title: "Scale Kubernetes apps up and down on a schedule"
+description: "Add copies of an app before the busy hours and remove them afterwards, with two cron jobs and one API call each. Includes when to use autoscaling instead."
+date: 2026-12-28
+author: "Vesta Team"
+---
+
+A lunch ordering site knows when it will be busy. So does a payroll system on the last day of the month. If you know when the rush comes, you can have more copies of the app ready before it starts.
+
+Two cron jobs do it: one adds copies, the other removes them.
+
+## A schedule, or Autoscale?
+
+Vesta has **Autoscale** too, which adds copies when CPU use goes up. The two solve different problems:
+
+| | On a schedule | Autoscale |
+|---|---|---|
+| Reacts to | The clock | CPU use |
+| Extra copies are ready | Before the rush | A little after it starts |
+| Handles a surprise | No | Yes |
+| Good for | Regular busy hours, and apps that start slowly | Traffic you cannot predict |
+
+**Use one or the other in each environment.** While Autoscale is on, it decides the number of copies, and Vesta refuses to set it by hand. If you want Autoscale but it starts too late, raise its **Min** instead.
+
+## Can your app run in several copies?
+
+Check this first:
+
+- **It must not keep state in its own memory or disk**, such as sessions or uploaded files. The next request may go to another copy.
+- **It should not have a volume.** Several copies would write to the same data, and many volumes can only be used from one server at a time. Do not scale a database this way.
+- **Your servers need room.** Copies that do not fit wait until there is space, and the app shows as degraded.
+- **It should have a health check**, so that new copies only get visitors once they can answer. Set one under **Edit**.
+
+## 1. Set up the scheduler
+
+You need a small app that holds an API key and runs the jobs. If you followed [turning apps off at night](/blog/schedule-app-sleep-and-wake), you already have it. If not, the short version is:
+
+1. Under **Settings → General → API Keys**, create a key with only the **deploy** scope. Note when it expires, because the schedule stops working then.
+2. Create an app called `scheduler` in **one** environment, from the existing image `nginx`, tag `1.30-alpine`, port `80`. It is there because it includes `curl`.
+3. On its **Secrets** tab, add the key as a secret called `VESTA_TOKEN`.
+4. Press **Start**, wait until it runs, and choose **Stop** from the **⋮** menu. Cron jobs only begin after an app's first start, and carry on while it is stopped.
+
+## 2. Add the two cron jobs
+
+On the **CronJobs** tab of `scheduler`, press **Add Cron Job**. These examples are for an app called `shop`, in its `production` environment.
+
+**Before the rush**, name it `shop-up` and set the schedule to `45 10 * * 1-5`, which is 10:45 from Monday to Friday:
+
+```bash
+curl -fsS -m 30 -H "Authorization: Bearer $VESTA_TOKEN" -H "Content-Type: application/json" -d '{"environment":"production","replicas":6}' http://vesta-api.vesta-system/api/v1/apps/shop/scale
+```
+
+**Afterwards**, name it `shop-down` and set the schedule to `0 15 * * 1-5`:
+
+```bash
+curl -fsS -m 30 -H "Authorization: Bearer $VESTA_TOKEN" -H "Content-Type: application/json" -d '{"environment":"production","replicas":2}' http://vesta-api.vesta-system/api/v1/apps/shop/scale
+```
+
+`replicas` is the number of copies you want, not how many to add. Running the same job twice does no harm.
+
+Give the new copies time to start. If your app needs two minutes, a quarter of an hour is plenty.
+
+## 3. Test it, and check the clock
+
+Point at `shop-up` in the list and press **Run Now**. The app's overview shows the number of pods that are ready and wanted. Then run `shop-down`.
+
+The hours follow the clock of your cluster, often UTC, and not your own. [Check which clock it uses](/blog/schedule-app-sleep-and-wake#check-which-clock-it-uses) before you count on it.
+
+## Turn off one environment
+
+**Sleep** covers the whole app. To turn off only `staging` at night, when it shares an app with production, set it to `0` copies in the evening:
+
+```bash
+curl -fsS -m 30 -H "Authorization: Bearer $VESTA_TOKEN" -H "Content-Type: application/json" -d '{"environment":"staging","replicas":0}' http://vesta-api.vesta-system/api/v1/apps/shop/scale
+```
+
+In the morning, use the same command with `1`. Production is not touched.
+
+An environment turned off this way is not woken by a visitor, even with **Wake on the next request** on. It comes back when the morning job runs, or when you change **Replicas** under **Edit**.
+
+## Before you rely on it
+
+- **The schedule wins over changes made by hand.** If you raise the number at noon, the next job sets it back.
+- **Git may win over the schedule.** If you [sync the app's settings from git](/docs/ui-projects) and the file sets `replicas`, a sync puts that number back. Leave it out of the file.
+- **A sleeping app stays asleep.** Vesta saves the new number and uses it when the app wakes.
+- **Going down is a real change too.** Choose a number that still copes with a quiet hour, and keep at least two copies if one failing must not take the app down.
+
+## Something not working?
+
+Successful changes appear as `scale` under **Settings → Audit Log**. If there is no entry, Vesta refused the request or never received it.
+
+| What you see | What to check |
+|---|---|
+| The job never runs | Has `scheduler` been started once? Is the cron job enabled? |
+| It runs, but nothing changes | Is **Autoscale** on in that environment? Then check the key, and the names of the app and environment |
+| The app shows as degraded after scaling up | Some copies are still starting, or do not fit on your servers. The reason is beside the status |
+| The number goes back by itself | Another cron job, or a git sync |
+| It worked for months, then stopped | The key expired. Create a new one and replace `VESTA_TOKEN` |
+
+If the app is not needed at all outside its busy hours, [put it to sleep](/blog/schedule-app-sleep-and-wake) instead. The rest of the API is in the [API reference](/docs/api).
